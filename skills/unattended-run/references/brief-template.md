@@ -74,24 +74,13 @@ can restore the process without copying each skill's rules.
 > Keep building against the plan at `<PLAN_DOC>`[ through `<SCOPE>`] in your
 > `<WORKSPACE>`. Follow the required process skills below.
 >
-> Real end-to-end runs drive this work. Next real run: `<NEXT_REAL_RUN>`.
-> If it has not run and is permitted, start it early (in the background if long)
-> before or alongside continuity setup. Local runs can precede review;
-> changed code gets applicable quick dual review before deployment, including
-> to staging, with the narrow small-fix staging exception. Tests against an
-> unchanged staging build need no new review. Keep deployment authorization
-> and due design challenges.
-> When a run finishes, read its result, fix the
-> first real failure, and run again. Report each result honestly; a failed
-> result is never hidden or overwritten, and never a gate on the next run.
-> Self-written gates from earlier plans, charters or ADRs — retry caps,
-> calibration or baseline rounds before a candidate, quarantines, "prove X
-> before Y", frozen-candidate or receipt ceremonies — do not carry forward
-> without independent support. Preserve user, repository, safety, cost,
-> credential and authority boundaries, design and challenge requirements,
-> and applicable review before deploying changed code. Deep review is
-> reserved for production-PR preparation, with at most three rounds and an
-> earlier stop when clean.
+> Invoke and follow `<GOVERNING_SKILL>` if it is not active. It owns the task's
+> technical sequencing, design, challenge, verification, review and acceptance.
+> Next real run under that workflow: `<NEXT_REAL_RUN>`. Advance permitted work
+> before or alongside continuity setup, backgrounding long operations when
+> supported. Preserve user authority, protected-input boundaries, unresolved
+> acceptance and honest results. Use the governing skill to reassess inherited
+> gates rather than treating an old plan or charter as independent authority.
 >
 > Do not expand the governing skill's methodology because this run is long or
 > autonomous. If the governing skill and plan do not permit a possible
@@ -126,12 +115,13 @@ can restore the process without copying each skill's rules.
 > briefly in the plan.
 > Mark second-hand incidents unverified until their owner's result supports
 > them. Keep the plan up to date so future agents can pick it up.
-> Use `/dfrysinger-skills:development-loop`'s critical-path audit at run start,
+> Restore the governing skill before its critical-path audit at run start,
 > compaction or resumption, candidate movement, every phase boundary, failure,
 > ownership handoff, material user direction, and each four-hour charter
-> check while the Definition of Done is open. A possible real run that has not
-> happened is the critical path; otherwise it is the first failure the latest
-> real run showed. Assign every substantial independent ready scope to a
+> check while the Definition of Done is open. Use `development-loop`'s audit
+> when it governs engineering work or the governing skill calls for it;
+> specialized workflows retain their own phase and execution gates. Record
+> that workflow's next permitted action and actual results. Assign every substantial independent ready scope to a
 > separate available owner when delegation is safe, or do cheap work directly;
 > name the actual dependency for each scope left unowned. The hourly progress
 > nudge keeps work moving without a mandatory audit or task switch.
@@ -237,9 +227,8 @@ intervals, and statuses.
 > Outcome: the checkout flow uses the new state model and the supported
 > checkout scenarios work end to end.
 >
-> First milestone: run `npm run e2e:checkout` against staging. Start it now if
-> it has not run and applicable authorization permits it. If deploying
-> changed code first, complete its applicable quick dual review.
+> First milestone under the governing `development-loop` workflow: run
+> `npm run e2e:checkout` against staging when its requirements permit it.
 >
 > Follow the plan in order and keep its current baton accurate. Use the
 > charter's required process skills and push policy. Do not redesign unrelated
@@ -252,21 +241,18 @@ intervals, and statuses.
 **Charter** (persisted; re-fed on the reminder):
 
 > Keep building against the plan at `docs/checkout-refactor-plan.md` in your
-> worktree. Follow the required process skills below. Next real run: `npm run
-> e2e:checkout` against staging; start it now if it has not run, fix the first
-> real failure it shows, and run again, using applicable quick dual review
-> before deploying changed code. Testing an unchanged staging build does
-> not need another review.
+> worktree. Invoke and follow the governing `development-loop` skill if it is
+> not active. It owns the engineering method and acceptance. Next real run
+> under that workflow: `npm run e2e:checkout` against staging.
 > Research team precedent and use constraint-challenge when blocked. Keep the
 > plan up to date so future agents can pick it up. At run start, compaction or
 > resumption, candidate movement, every phase boundary, failure, ownership
 > handoff, and material user direction, run
-> `/dfrysinger-skills:development-loop`'s critical-path audit and assign every
+> the governing `/dfrysinger-skills:development-loop`'s critical-path audit and assign every
 > substantial independent ready scope to an available subagent when
 > delegation is safe.
 > Push reviewed work to the owned feature branch; merging needs its separate
-> authority. Reserve deep review for production-PR preparation, at most three
-> rounds, stopping earlier when clean. Decide reversible questions yourself
+> authority. Follow the governing skill's review requirements. Decide reversible questions yourself
 > within the grant. Explain meaningful learning and implemented behavior on
 > each user turn, and compact at meaningful task transitions. Stay on course
 > until the "Definition of Done" section is met, then stop all task-owned

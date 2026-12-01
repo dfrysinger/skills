@@ -38,12 +38,13 @@ require 'progress.*1h' "$skill"
 require 'both returned IDs' "$skill"
 require 'confirmed four-hour check live as the recovery path' "$skill"
 require 'mark progress pending' "$skill"
-require 'Start an allowed real run early' "$skill"
-require 'Drop unsupported self-written gates' "$skill"
+require '^## Keep the governing workflow active' "$skill"
+require 'Invoke and' "$skill"
+require 'follow the governing skill if it is not already active' "$skill"
+require 'for engineering work' "$skill"
+require 'technical sequencing, design and challenge gates' "$skill"
+reject '^## Core rule: real end-to-end runs drive the run' "$skill"
 require 'Use this for every work task' "$skill"
-require 'quick dual review' "$skill"
-require 'not test invocations' "$skill"
-require 'unchanged staging build need no new review' "$skill"
 reject 'before every staging run|before a staging run|before staging runs' "$skill"
 require 'first research how teammates' "$skill"
 require '^## Try to unblock the work before escalating' "$skill"
@@ -91,7 +92,7 @@ require 'failure' "$template"
 require 'ownership handoff' "$template"
 require 'material user direction' "$template"
 require 'Time passing alone never makes a challenge due' "$template"
-require 'unchanged staging build need no new review' "$template"
+require 'Invoke and follow `<GOVERNING_SKILL>` if it is not active' "$template"
 reject 'staging runs, including tests and deployments' "$template"
 require 'at design' "$template"
 require 'first research how teammates' "$template"
@@ -123,7 +124,7 @@ reject 'scheduled-challenge tick' "$development_loop"
 
 four_hour_prompt=$(sed -n '/manage_schedule action=create interval=4h/,/^```/p' "$skill")
 hourly_prompt=$(sed -n '/manage_schedule action=create interval=1h/,/^```/p' "$skill")
-printf '%s\n' "$four_hour_prompt" | grep -q "run development-loop's"
+printf '%s\n' "$four_hour_prompt" | grep -q "Invoke the charter's governing skill"
 printf '%s\n' "$four_hour_prompt" | grep -q 'critical-path audit against the plan'
 printf '%s\n' "$four_hour_prompt" | grep -q 'reconcile BOTH charter registry entries'
 printf '%s\n' "$four_hour_prompt" | grep -q 'ALL independent ready'
@@ -131,15 +132,15 @@ printf '%s\n' "$hourly_prompt" | grep -q 'Keep going on the work already underwa
 printf '%s\n' "$hourly_prompt" | grep -q 'Use safe parallelism'
 printf '%s\n' "$hourly_prompt" | grep -q 'first research how teammates'
 printf '%s\n' "$hourly_prompt" | grep -q 'constraint-challenge'
-printf '%s\n' "$hourly_prompt" | grep -q 'unchanged staging build need no new review'
-printf '%s\n' "$four_hour_prompt" | grep -q 'unchanged staging build need no new review'
+printf '%s\n' "$hourly_prompt" | grep -q 'entry in <charter-path> and invoke that skill'
+printf '%s\n' "$four_hour_prompt" | grep -q "use development-loop's audit when it governs"
 require 'Review follows code changes, not test invocations' "$development_loop"
 require 'unchanged staging build' "$development_loop"
 reject 'Every staging run|before every staging run|even if.*nothing is deployed' "$development_loop"
 printf '%s\n' "$four_hour_prompt" | grep -q 'research how teammates'
 printf '%s\n' "$four_hour_prompt" | grep -q 'Keep user requests visible'
 printf '%s\n' "$hourly_prompt" | grep -q 'Keep user requests visible'
-if printf '%s\n' "$hourly_prompt" | grep -Eq 'reading <charter-path>|current plan baton|Run development-loop.*audit|Reconcile each active owner|Complete this audit before'; then
+if printf '%s\n' "$hourly_prompt" | grep -Eq 'current plan baton|Run development-loop.*audit|Reconcile each active owner|Complete this audit before'; then
 	printf 'hourly prompt must not require a plan audit\n' >&2
 	exit 1
 fi

@@ -1,53 +1,33 @@
 ---
 name: unattended-run
-description: Keep every work task moving with end-to-end runs, blocker recovery, user updates and task-owned cleanup. Use when starting any design, implementation, investigation or evaluation task, attended or unattended; maintain existing continuity instead of nesting it.
+description: Maintain task continuity through objectives, reminders, interruptions, user updates and cleanup. Use when starting or continuing any work task alongside its governing workflow, attended or unattended; restore existing continuity instead of nesting it.
 ---
 
 # unattended-run
 
-## Core rule: real end-to-end runs drive the run
+## Keep the governing workflow active
 
-An unattended run makes progress by running the target behavior end to end
-for real, fixing the first real failure, and running again. Everything else
-here keeps that loop alive across compactions.
+This skill owns continuity, not the method for doing the task. Invoke and
+follow the governing skill if it is not already active: `development-loop`
+for engineering work, `design-doc` during design incubation, or the
+specialized caller such as `skill-evaluation`. Record that owner in the
+charter and restore it after compaction.
 
-- **Start an allowed real run early.** If the existing target behavior can
-  execute and has no real end-to-end run yet, run the smallest integrated
-  case in this turn, before or alongside continuity setup. Background it when
-  long. New implementation still follows the design work order. Deploying
-  changed code needs quick `dual-review`, with its narrow small-fix staging
-  exception, plus applicable authorization. Tests against an unchanged
-  staging build do not need a new review.
-- **Name the next real run as the first milestone.** The charter and objective
-  state the next real end-to-end run as an action ("run X through Y"), not as
-  a list of preconditions.
-- **Drop unsupported self-written gates on starting a run.** When reconciling an existing
-  plan, charter, brief or ADR, do not copy gates the agent wrote for itself
-  that delay a real run: calibration or baseline-only rounds before a
-  candidate, run-count caps, quarantines, "prove X before Y",
-  frozen-candidate or receipt ceremonies. Do not discard required design,
-  challenge or pre-deployment review as "self-written." Keep user,
-  repository, safety, cost, credential and authority boundaries, keep the
-  Definition of Done's acceptance as completion criteria (rerun only what a
-  change could affect), and never silently retry an action whose external
-  side effect is ambiguous.
-- **Match review to the change.** Local end-to-end runs and already-reviewed,
-  authorized operations can continue alongside unrelated reviews. Complete
-  due design challenges before dependent implementation and applicable quick
-  dual review before deploying changed code. Review follows code changes,
-  not test invocations. Tests against an unchanged staging build do not
-  trigger another review. Deep review
-  belongs at production-PR preparation, not
-  every staging iteration. An unrelated review does not stop independent work.
-- **Reminders push real runs.** Each scheduled nudge checks that real runs
-  are happening and starts the next one.
+The governing skill owns technical sequencing, design and challenge gates,
+verification, review and acceptance. Its requirements still apply when this
+skill is invoked directly. This skill maintains the current work order,
+continuation mechanisms, owner handoffs, user requests and completion cleanup.
+User authority, protected-input boundaries and unresolved acceptance remain
+binding; changing continuity does not waive them.
 
-Report each run's result honestly. Do not overwrite or hide a failed result;
-it is information for the next run, never a gate on it.
+Keep the governing workflow's permitted work moving before or alongside
+continuity setup. Record its concrete next milestone and actual results in
+the charter. Reminders resume that workflow rather than introduce another
+implementation or testing procedure.
 
 Four mechanisms keep the run alive:
 
-- **Event-driven governance** — `development-loop`'s critical-path audit at
+- **Event-driven governance** — restore the governing workflow before its audit at
   task start, compaction or resumption, candidate movement, phase boundaries,
   failures, ownership handoffs, and material user direction. Use
   `constraint-challenge` at design finalization and material changes of
@@ -152,8 +132,8 @@ Apply `development-loop`'s cross-project representation boundary. Without an
 existing user grant for an external action, keep any useful outreach artifact
 local, mark it `DRAFT-NOT-PUBLISHED`, and continue in-scope work.
 
-Continuation means performing the concrete ready action in the current turn —
-usually the next real run — not naming or promising it.
+Continuation means performing the governing workflow's concrete ready action
+in the current turn, not naming or promising it.
 
 A genuine human-only gate is a conditional wait, not the end of the run. Ask
 for the exact action, say the run resumes automatically when it is observed,
@@ -214,9 +194,9 @@ rules, and do not create extra reminders merely to repeat a request.
 
 ## Steps
 
-Step order is for continuity setup only. If a real end-to-end run is
-permitted and has not happened, launch it early (backgrounded if long), then do
-steps 1–3 while it runs.
+Step order is for continuity setup only. Advance permitted work under the
+governing workflow before or alongside steps 1–3; background long operations
+when supported.
 
 ### 1. Draft the charter and the objective
 Fill both artifacts in [`references/brief-template.md`](references/brief-template.md):
@@ -257,9 +237,9 @@ starting the new phase. Compact once for that transition, not again merely
 because the continuation or a reminder arrived. Preserve live operations and
 their owners rather than restarting them.
 
-When reconciling an inherited plan, charter or ADR, apply the core rule: drop
-self-written gates that delay a real run instead of copying them forward.
-Record what was dropped in one line of the baton.
+When reconciling an inherited plan, charter or ADR, use the governing skill
+to reassess its requirements instead of copying them forward as authority.
+Record any removed unsupported gate in one line of the baton.
 
 After interruption or resumption, reconcile the latest user direction,
 plan/charter and native objective. Finish an incomplete objective update
@@ -288,14 +268,16 @@ skills are not standing dependencies. `unattended-run` never belongs in the
 execution-skill manifest; invoke it when either schedule must be armed,
 migrated, repaired, or stopped.
 
-Every charter includes the `/dfrysinger-skills:development-loop` critical-path
-audit, even when another skill governs the run. Run it at the events listed
-under event-driven governance and on each four-hour charter check. The hourly
-nudge keeps work moving without a mandatory audit or task switch. The audit:
+Every charter names its governing skill and where to reload it. Restore that
+skill before technical decisions at the events listed under event-driven
+governance and on each four-hour charter check. Use `development-loop`'s
+critical-path audit when it governs engineering work or the governing skill
+calls for it; specialized owners retain their own phase and execution gates.
+The hourly nudge keeps work moving without a mandatory audit or task switch.
+Continuity reconciliation:
 
-- marks the critical path. If the target behavior can run but no real
-  end-to-end run has happened yet, that run is the critical path; do it next.
-  Otherwise the critical path is the first failure the latest real run showed;
+- records the governing workflow's critical path, next permitted action and
+  actual result without introducing another technical sequence;
 - assigns every substantial independent ready scope to an available subagent
   with a separate ownership boundary, or executes cheap direct work;
   for every scope left unowned, names its actual dependency. An active owner on one lane
@@ -418,14 +400,13 @@ manage_schedule action=create interval=4h \
   state. List active schedules, reconcile BOTH charter registry entries,
   stop duplicate or legacy charter re-brief/challenge reminders, and re-list
   to require exactly one four-hour charter check and one hourly progress
-  nudge. Reconcile explicit owner handoffs and run development-loop's
-  critical-path audit against the plan: verify workspace, objective, phase,
-  the latest real end-to-end run and its result, owner routes or explicit
-  blockers, and ALL independent ready scopes. If no real end-to-end run has
-  happened since the last check and one is permitted, start it now. Keep
-  design and challenge requirements, applicable quick dual review before
-  deploying changed code, and deployment authorization. Tests against an
-  unchanged staging build need no new review. Drop only unsupported self-written gates.
+  nudge. Invoke the charter's governing skill if it is not active before
+  choosing technical work. Reconcile workspace, objective, phase, actual
+  results, owner handoffs or explicit blockers, and ALL independent ready
+  scopes. Apply the governing workflow's critical-path audit against the plan;
+  use development-loop's audit when it governs or that workflow calls for it.
+  Advance permitted work, following the governing skill's
+  design, challenge, verification, review and authority requirements.
   For a new blocker, research how teammates solved it and use
   constraint-challenge to find an autonomous route before asking the user.
   Repair stale, missing, duplicated, or inconsistent state without disturbing a run in flight.
@@ -458,11 +439,11 @@ Arm the separate hourly progress nudge with `manage_schedule`:
 
 ```
 manage_schedule action=create interval=1h \
-  prompt="Keep going on the work already underway. Check that real
-  end-to-end runs are happening: if one finished, read its result, fix the
-  first real failure, and start the next run; if none has run and one is
-  permitted, start it now. Review changed code before deployment, not each
-  test run. Tests against an unchanged staging build need no new review.
+  prompt="Keep going on the work already underway. Read the governing-skill
+  entry in <charter-path> and invoke that skill if it is not active; this
+  owner lookup is not a plan audit. Consume completed results and advance
+  its permitted work. Follow that skill's design, challenge, verification,
+  review and authority requirements.
   Use safe parallelism when independent work is ready or the current
   action is waiting. This hourly nudge does not interrupt a coherent task or
   require a plan audit; the four-hour charter check owns that audit. If
