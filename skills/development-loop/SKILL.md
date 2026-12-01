@@ -37,6 +37,22 @@ baseline arm, a mock, or a path that skips the new code is not the end-to-end
 run. When the goal is a comparison, the first run includes the candidate and
 its reference side by side, even at small scale.
 
+Shrink the case count, not the integration path. An existing helper that
+bypasses the missing service, adapter or authorization boundary is not the
+first slice. If that connection is missing, make only that connection and run
+one case through it. Don't rerun an already-proven component while leaving
+the requested integration disconnected.
+
+Put only prerequisites for that first observation ahead of it. Initial
+startup and required access may be necessary; restart testing, rollback
+qualification and scale testing normally belong after the first canary.
+Keep those completion requirements, but don't turn them into startup gates.
+
+Prefer an already-authorized route. Any approval for a particular revision,
+deployment, resource or scope stays limited to it. Before changing that target,
+check the authority for the exact proposed operation; if it is missing, keep
+that operation pending and advance the allowed local integration instead.
+
 When the production-grade setup for the real path (infrastructure as code,
 secret backends, networking, permissions) isn't ready, get a first real
 result through the quickest safe temporary route the user has authorized: a
