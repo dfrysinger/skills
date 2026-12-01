@@ -2,10 +2,10 @@
 
 Use this lens only when the review subject is a design document or work order.
 It supplements the normal evidence, causality, reachability, and round rules.
-For a systemic or critical design, the independent constraint challenge in
-[`constraint-challenge`](../../constraint-challenge/SKILL.md) runs first;
-this lens then checks whether the resulting minimum-design comparison and
-verdict are reflected honestly in the work order.
+Use it only for risky designs, and never in front of the first real
+end-to-end run once one is possible. When a
+[`constraint-challenge`](../../constraint-challenge/SKILL.md) record already
+exists, check that its verdict is reflected honestly; do not require one.
 
 Set `design_scope_lens.applicable` and `design_scope_lens.applied` to `true` in
 the review output. The short summary names the architecture and scope areas
@@ -20,13 +20,11 @@ acceptable by precise schemas and exhaustive tests.
 
 Reviewers answer:
 
-1. For a systemic or critical design, did a fresh-context challenger
-   independently trace the product goal and security rules, derive a minimum
-   design before seeing this architecture, and persist a current record whose
-   gate permits this review?
-   Did it receive exact user quotes, distinguish top-level direction from
-   tactical approval, define the end user's job to be done, and surface any
-   contradictory top-level goals rather than choosing one silently?
+1. Does the design reach a real end-to-end run of its first slice quickly,
+   or does it put harnesses, proof machinery, calibration or review gates in
+   front of that run? Does it distinguish top-level user direction from
+   tactical approval and surface contradictory goals rather than choosing one
+   silently?
 2. Does every component serve a supported caller and observable acceptance
    criterion today?
 3. Which constraints come from user outcomes, policy, platform behavior,
@@ -45,15 +43,11 @@ Reviewers answer:
 9. Are the three most load-bearing assumptions ranked by scope and risk
    leverage, and does each have independent evidence rather than an author
    label?
-10. Did the challenger reverse-trace each substantial component and its
-   enclosing architecture to a verified need, rather than stopping at the
-   newest mechanism?
-11. Did the challenger map each security control to the actor, asset,
-   operation, and threat that justify it before reusing the control in another
-   trust domain?
-12. Are constraint revisit conditions and the reframe gate strong enough to
-   stop implementation when the design's assumptions cease to hold?
-13. Could an implementer who never saw the conversation identify the current
+10. Does each substantial component and its enclosing architecture trace to
+   a verified need, rather than stopping at the newest mechanism?
+11. Is each security control mapped to the actor, asset, operation, and threat
+   that justify it before reuse in another trust domain?
+12. Could an implementer who never saw the conversation identify the current
    integration points and distinguish binding decisions from historical
    context?
 
@@ -68,15 +62,12 @@ completion path and proves one of:
 - the design requires a hypothetical caller to justify present complexity;
 - the stated security or durability posture lacks the enforcement or transport
   it claims;
-- for a systemic or critical design, the independent challenge is missing,
-  stale, or accepted a load-bearing premise without tracing its user need or
-  security boundary;
+- the design delays the first real end-to-end run behind self-made proof,
+  calibration, harness or review gates;
 - the design treats an interpreted or tactical user approval as a durable
   top-level requirement, or silently resolves contradictory top-level goals;
 - substantial implementation or proof machinery has no reverse trace to a
   verified need, threat, obligation, or current compatibility promise;
-- the challenger removed or questioned a leaf mechanism while leaving its
-  unsupported enclosing architecture untouched;
 - a security control justified for one actor or trust domain is imposed on a
   different actor without proving the same threat and authority boundary;
 - the work order cannot be executed without missing conversation context.
@@ -84,11 +75,6 @@ completion path and proves one of:
 Optional simplification, aesthetic preference, and alternative architecture are
 not findings when the proposed design already satisfies the objective with
 justified constraints.
-
-For a missing challenge record, cite its required location and quote the
-governing completion criterion from `constraint-challenge`. For a weak record,
-cite the record itself. Classify either as `contract-regression`; the normal
-subject-quote requirement does not apply when the required artifact is absent.
 
 ## Round discipline
 

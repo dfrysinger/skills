@@ -1,425 +1,211 @@
 ---
 name: development-loop
-description: Develop and ship one non-trivial code change through a risk-sized loop — establish the failure, triage the blast radius, prove runtime behavior with machine-validated receipts, review, and land. Use when fixing bugs, building features, refactoring, changing UI, or changing apps, services, agent workflows, pipelines, or SDKs; invoke it before claiming runtime work is ready, opening or updating a PR, or landing. When triage finds shared state, persistence, public contracts, cross-component architecture, security, or fail-closed boundaries, invoke `design-doc` before coding.
+description: Build and ship one non-trivial code change by running it end to end for real as early as possible, fixing what the real run shows, and repeating until it works, then reviewing and landing. Use when fixing bugs, building features, refactoring, changing UI, or changing apps, services, agent workflows, pipelines or SDKs, and before claiming work is ready, opening a PR or landing. For risky architecture, security, auth or data changes, write a `design-doc` first.
 ---
 
 # development-loop
 
-Ship one coherent change using the lightest process that proves its actual
-behavior and realistic blast radius. Start small; enlarge the process only
-when observed evidence requires it.
+The loop is short:
 
-**Phase gate:** externally observable runtime claims owned by the current stage
-must pass on the actual candidate before that stage's implementation review,
-broad CI, full lint or PR work.
-Targeted diagnostics needed to make the candidate runnable may precede proof.
-Each stage's landing or readiness requires its complete acceptance set against
-one frozen candidate. Final release/run completion still requires every
-applicable acceptance obligation, including packaged and installed behavior;
-source-PR readiness does not close those later obligations.
+1. Understand the goal.
+2. Make the change.
+3. Run it end to end for real.
+4. Fix what the real run shows.
+5. Repeat 3–4 until the real run does what the user asked.
+6. Review once, then land.
 
-**Verification selection:** distinguish diagnosis, changed-behavior proof,
-source review readiness, broad repository/CI checks and packaged or installed
-release acceptance. The owning contract determines each stage's required
-checks; the eventual release outcome does not move every later-stage gate
-before the source PR. Preserve mandated source checks and live proof for
-changed runtime claims. Packaging diagnostics may precede landing when a
-named source requirement or observed package-only failure needs them.
+Real runs early and often are the whole method. Everything else in this
+skill supports that loop or keeps it safe.
 
-At repeated repair without product progress or a user proportionality
-correction, identify the first divergence and replace the implicated check
-plan before another expensive operation. Name the product requirement,
-owning check, accepted evidence and next delivery milestone. Keep real defects
-open; narrowing the process does not silently narrow acceptance.
+## Run it end to end first
 
-Select repeats through the existing change-to-claim impact map and checked
-reuse contract. Record the changed relevant input or distinct declared
-question before repeating an expensive check. Non-consumed evidence prose or
-receipt timestamps alone do not invalidate product observations. Instruction
-text and product copy consumed by a claim are relevant inputs. Changed fixtures
-and harnesses
-do require reached proof when they affect its behavior; a complete candidate
-fingerprint changing is not itself a reason to execute every claim again.
+As soon as the changed behavior can execute, make the next action the
+cheapest real run through the whole user-visible path. In order of
+preference:
 
-When test infrastructure fails, use retained output and the cheapest
-representative canary to distinguish a product defect from a harness problem.
-Keep unsupported claims unproven. Repair infrastructure only where an
-in-scope requirement needs it; collector preferences and decorative evidence
-formats are not independent delivery outcomes. Preserve original receipts
-and use the existing validator rather than inventing a replacement ledger.
+- the project's existing end-to-end test,
+- a staging deploy or canary,
+- one real case pushed through the existing runner, CLI, app or tools.
 
-Before a consequential decision, name the positive evidence establishing its
-prerequisite for the current source. An empty observation, no work in flight,
-or failure to match one pending flag does not prove successful completion.
-Keep unresolved observations distinct from confirmed absence and stale-source
-observations distinct from current ones.
+Use the real model, real service and real data path when the behavior depends
+on them. Do this before writing new harnesses, fixtures, mocks, unit tests,
+receipt formats, validators, calibration rounds, readiness checks,
+challenges or reviews.
 
-Build a small decision table covering the producer's initial state and every
-reachable resolution: pending, success, confirmed absence and each terminal
-failure. List existing terminal exits and the inputs each actually depends on.
-Route an independent terminal result before waiting on unrelated state; put
-it behind the wait only when the producer contract proves that dependency.
-Check every proposed predicate against every row, including old exits a new
-guard could shadow.
+The run must exercise the changed behavior. A run of only the control or
+baseline arm, a mock, or a path that skips the new code is not the end-to-end
+run. When the goal is a comparison, the first run includes the candidate and
+its reference side by side, even at small scale.
 
-Prove changed decisions through the component/service owning the user-visible
-result. Begin before its producer starts, control completion order, and assert
-intermediate and terminal results for every changed or shadowable row. A helper
-fed chosen inputs is a diagnostic, not owner-level proof. Simplifying a guard
-reopens these checks before build or review.
+When the production-grade setup for the real path (infrastructure as code,
+secret backends, networking, permissions) isn't ready, get a first real
+result through the quickest safe temporary route the user has authorized: a
+throwaway test resource, a manual step, an offered login. Productionize after
+the real run shows the code works. Don't make the permanent setup a
+prerequisite for testing the code.
 
-## 1. Diagnose the behavior
+A failed or partial run is progress. It tells you what is actually broken.
+Read the output, fix the first real failure, and run again. Do not answer a
+failed run by adding another prerequisite before the next run.
 
-For a failure, separate the report from the observation. Reproduce it at the
-cheapest boundary that directly establishes the reported result: a focused
-functional test, retained output, state query, existing log or running product.
-Trace the request to the wrong result, recording each consequential decision
-and its source/state. Stop at the earliest verified divergence, not a general
-label such as "caching is broken."
+Rules you wrote yourself in a plan, charter, brief or schedule are not
+requirements for starting a run. Run-count caps, calibration before a
+candidate, quarantines, "prove X before Y", "frozen candidate", "complete
+acceptance set" and similar self-made gates should be dropped when they delay
+a real run. Only the user, the repository's own policy, or a genuine safety,
+cost, credential or authority boundary can block a run. If one does, name it,
+and run the closest real path that is allowed.
 
-Use this diagnosis ladder in order:
+Running early doesn't lower the bar for finishing. The user's Definition of
+Done still decides when the work is complete; check it proportionately,
+rerunning only what a change could affect. Never silently retry an action
+whose external side effect is ambiguous.
 
-1. Compare retained outputs and their metadata.
-2. Trace recorded inputs through source, build and generation paths.
-3. Read existing logs and use available diagnostic surfaces.
-4. Add one reversible probe or reproducer only for a named question the first
-   three rungs could not settle.
+Days of preparation with no real end-to-end run is a defect. Stop and run
+the real thing.
 
-Record the rung, what its evidence establishes and what remains unknown.
-Before a probe, classify its architecture, trust, authority, irreversible-state
-and production/release effects. Challenge material changes before probing;
-ordinary single-purpose read-only diagnosis needs no new design campaign.
-An unexplained failure is not permission to weaken the criterion it failed.
+## When smaller tests are worth it
 
-When a browser, WebView, callback, OS API, protocol or external response is
-uncertain, state a falsifiable hypothesis and the smallest distinguishing
-observation. Prefer the failing process's existing console, debug, CDP, IPC or
-API surface to production edits and rebuilds. A successful invocation is not
-proof of its effect. Keep or reject the hypothesis from the resulting state
-before choosing an implementation. Code, platform integration and complete
-user-flow proof establish different boundaries; use each that the claim needs.
+Write intermediate tests, harnesses, fixtures, probes or unit tests only to:
 
-If diagnosis still resists reproduction, use a bounded `rubber-duck` pass for
-one hypothesis and distinguishing check. Record an unresolved hypothesis
-honestly; it cannot authorize a path that depends on an unobserved mechanism.
-For a visual failure, capture its failing state with `visual-proof` before
-editing.
+- diagnose a specific failure that a real run showed, when the real run is
+  too slow or too coarse to pinpoint it, or
+- leave a small durable regression test for a bug you fixed.
 
-**Replay upgrades before editing.** When changing behavior that has already
-produced saved results, use the unchanged implementation to create a small
-input exercising those results and their status/error meanings. Keep the
-produced input. Define which meanings the changed consumer must retain and
-which must disappear. After the edit, consume that same input through its
-owning path, including paths that reuse it without recomputation. Check the
-current semantic assertions there. Newly produced data proves a separate
-boundary, not compatibility with previously stored output.
+Reuse the project's existing test setup. Don't build a new framework, ledger
+or evidence format. A helper that prints PASS, a mocked success, or a call
+that returned 200 is not evidence the user-visible result happened. Check the
+actual result.
 
-Complete diagnosis when the observed result, traced path and verified cause
-are explicit, or the unresolved hypothesis and failed distinguishing check
-are labeled. For a feature, specify the intended observable result instead.
+## Diagnose to the real cause
 
-## 2. Size the contract
+When something fails, find where it actually goes wrong before changing code:
 
-Record the objective, acceptance criteria, non-goals and selected lane.
-A bounded change reuses established architecture, has a clear observable
-regression, and changes none of: authentication/authorization, public contracts,
-schema/migration/storage semantics, shared concurrency, fail-closed boundaries,
-security, privacy, data integrity or production infrastructure.
+1. Read the real run's output, logs and resulting state.
+2. Trace the input through the code to the first place the result diverges.
+3. Use existing debug surfaces (console, logs, API, CDP) before editing.
+4. Add one small probe only for a question the first three can't answer.
 
-For anything else, use `design-doc` before implementation. An existing design
-counts only when reviewed and applicable to this exact work. It must carry the
-lane, invariants, acceptance criteria, check contract, Definition of Done,
-constraint provenance and revisit conditions. Promote a bounded change when
-tracing or a failing check proves a larger change is necessary, not in
-anticipation of hypothetical callers.
+Stop at the earliest verified divergence, not a label like "caching is
+broken." Don't weaken the success criterion to make a failure go away. If you
+can't find the cause, say so plainly and keep it labeled as a hypothesis. A
+`rubber-duck` pass can help with one stubborn hypothesis.
 
-Reuse before extending; extend before creating. A focused functional regression
-is usually the durable guard for a localized bug. Larger work implements its
-reviewed check contract. Add architecture documents, structural guards or
-frameworks only when they protect a distinct required boundary.
+For a UI bug, capture the failing screen with `visual-proof` before editing.
 
-Turn externally observable acceptance into short scenarios: trigger,
-intermediate checkpoints, terminal success and forbidden outcomes. One
-independently observable claim gets one receipt; dependent checkpoints of the
-same journey stay together. Neither a partial result nor an easier fixture
-can silently replace this contract.
+## Size the change
 
-For systemic/critical work, compare the exact next action with the current
-`constraint-challenge` decision. `CONTINUE` permits only the exact addition it
-cleared; a durable gate may record that as `CLEAR` or as `PARTIAL` explicitly
-permitting the action. `NARROW` or `REFRAME` changes the work order, and
-`UNKNOWN` blocks only the disputed addition while narrower work continues.
-Persist the current record, proposed action, changed inputs, named trigger and
-`REUSE`/`DELTA`/`FULL` decision before invoking `constraint-challenge`.
-Invoke it for material scope, architecture, trust, authority or policy changes,
-new subsystems, effective inherited limits, or repeated repairs that move the
-same failure between internal boundaries without product progress. Diagnose
-failures before challenging their proposed response. Elapsed time, a consumed
-action or new evidence alone is not a trigger.
+Most changes are bounded: they reuse the existing architecture and have an
+obvious real-world check. Just build them.
 
-Use `constraint-challenge` as the shared internal scope gate. Caller skills
-define when their domain fires the gate, but do not copy its necessity rules.
-If the gate admits unsupported scope, improve `constraint-challenge` and rerun
-it rather than adding a caller-specific exception.
+Use `design-doc` first when the change touches authentication or
+authorization, public contracts, schema, migrations or stored data, shared
+concurrency, security or privacy boundaries, or production infrastructure,
+or when it adds a new subsystem. Keep the design short and get to a real run
+as soon as the first slice can execute.
 
-A fired reframe/revisit condition stops the implicated implementation. Return
-to `design-doc` with the cause, protected invariant and simplest alternative.
-Before another mechanism on the same causal branch, test removal of the parent
-premise rather than preserving prior machinery because it was built.
+Read the nearest sibling code before adding a handler, model or test, and
+match its patterns. Keep unrelated refactors out of the diff.
 
-For a security control, name the protected asset, untrusted actor, unauthorized
-operation and independent authority/policy. Separate an attacker's operation
-from an owner's deliberate authorized action. If that distinction is
-unresolved, return to design/challenge rather than inventing a guard.
-Preserve relevant user decisions verbatim with stable event identifiers;
-summaries cannot replace their authority.
+Use `constraint-challenge` only when the work is about to materially expand
+scope, authority or architecture beyond what the user asked for. It is never
+a precondition for running a test, deploying to staging, or trying the real
+path.
 
-Repository-local branches, commits and pull requests follow the repository's
-instructions and the run's push policy. Representing the user in another
-project is a separate external action. Creating or commenting on cross-project
-issues, tagging people, contacting teams, requesting platform changes, or
-opening legal, privacy, security or compliance consultations requires an
-explicit standing or task-specific user grant covering that action.
-`constraint-challenge` can approve internal scope but cannot supply this grant.
-Without one, prepare a draft or optional follow-up and continue all in-scope
-work; do not stop merely to request permission for optional outreach. Hand off
-to the user only when the stated outcome truly requires the external action and
-no supported local alternative remains.
-
-Complete when the applicable reviewed contract and gate permit the exact next
-action. User-facing visual journeys also record whether walkthrough evidence
-is required; a fix may use paired screenshots instead.
-
-When the user explicitly wants to explore an interface before durable tests,
-label the candidate exploratory and record deferred gates. Reuse its watcher
-and change one visible behavior at a time. User acceptance freezes that
-interface, ends exploration and opens contract/regression work before normal
-proof, review and landing. Manual exploration counts as proof only with the
-same candidate identity, checkpoints and explicit confirmation.
-
-## 3. Reconcile state and ownership
+## Critical-path audit
 
 At task start, resumption, phase/candidate movement, failure, handoff, material
-direction or a wait, audit the critical path: ready work, prerequisites and
-exclusive work. Execute cheap ready work directly; delegate substantial
-independent work when safe. Every writing delegate gets an isolated checkout.
-One owner controls each scope until its frozen handoff is consumed; the
-coordinator's tree and documents have one writer.
+direction or a wait, audit the critical path. Keep it quick:
 
-Record each assignment's stable ID, exact routable owner, scope, writable
-paths, workspace/branch, expected evidence, blockers and integration boundary.
-Preserve user-assigned owners. Worker state is not artifact state: read the
-owner's explicit current result before reporting status or transferring writes.
-A clean/dirty/changing tree proves no worker status. If a response is missing,
-record `unknown`, request it once through the known route and advance other
-ready work; never guess a missing route. Close completed assignments and
-consume their evidence before successor integration.
+1. If no real end-to-end run has happened yet and one is possible, that run
+   is the critical path. Do it next.
+2. Otherwise, the critical path is the first failure the latest real run
+   showed. Fix it and run again.
+3. List other ready work. Do cheap items directly; delegate substantial
+   independent items.
 
-Complete the audit when every ready scope has an owner, no writes overlap,
-completed handoffs are consumed, and serial work names its actual gate.
+Don't re-audit when nothing has changed. An audit is not progress; a real run
+is.
 
-## 4. Build a coherent candidate
+## Delegation and ownership
 
-Add the smallest functional test for the diagnosed failure or required behavior,
-preferably red before the fix. Use existing test/type/build infrastructure.
-If a reviewed design requires an invariant guard first, prove it red on a
-deliberate violation and green after restoration, then run one paired
-`dual-review` of that guard/check contract before implementation. This is the
-pre-proof review exception; other tests are reviewed with working implementation.
+Give every writing delegate its own isolated worktree or checkout. One owner
+writes each scope at a time. Record each assignment's owner, scope, branch
+and expected result.
 
-Read the nearest current sibling before adding a handler, model, test or
-other unit. Match the architecture, helpers, naming, structure and error
-handling the codebase is moving toward. A one-off incompatibility needs an
-explicit reason and bounded `rubber-duck` check; a pattern change affecting
-siblings needs the user's decision. Keep unrelated refactors and pre-existing
-issues outside the diff unless the change relies on or worsens them.
+Read a delegate's actual returned result before reporting its status or
+building on its work. A clean or changing tree tells you nothing about
+whether a worker succeeded. If a result is missing, mark it unknown, ask once
+through the known route, and keep going on other work.
 
-Batch causally related fixes before expensive production artifacts. Settle a
-deterministic state transition with focused checks, then build the candidate
-once. Use the full native/CI matrix for final proof, not iterative diagnosis.
-Reserve pre-edit native builds for unresolved platform behavior, not a bounded
-bug already established by cheaper evidence.
+## Safety and authority
 
-Preserve a healthy running watcher/HMR process. Classify changes before editing:
-hot-loadable code/copy stays in it when loaded identity can be observed; native,
-dependency, build or generated-runtime changes get the smallest required
-rebuild/restart. Create a process only when it is missing, unhealthy, the wrong
-candidate or unable to load the change. Branch bookkeeping alone is not a
-reason to replace matching content or restart the product.
+- Don't write to production, touch real credentials, or act on real users'
+  accounts beyond what the user authorized. Staging and test environments
+  you own are fair game.
+- Login, MFA, JIT and account selection are a human handoff. Get the real
+  sign-in page up and working, then ask the user to act, then check the
+  result. Don't inspect cached credentials or switch accounts to get around
+  it. If the user is away and `agent-help` is available, notify once and keep
+  working on other things.
+- Repository-local branches, commits and PRs follow the repository's rules
+  and the run's push policy.
 
-Freeze a stacked dependency after its own compiler/lint gates, rebase the child
-once and keep that stack fixed through expensive proof/review. Move it only for
-required mergeability, human direction or a material dependency correction.
-Then refreeze the child and assess affected proof rather than pooling results.
+Representing the user in another project is a separate external action.
+Creating or commenting on cross-project issues, tagging people, contacting
+teams, requesting platform changes, or opening legal, privacy, security or
+compliance consultations requires an explicit standing or task-specific user
+grant covering that action. `constraint-challenge` cannot supply this grant.
+Without one, prepare a draft or optional follow-up and continue all in-scope
+work; do not stop merely to request permission for optional outreach. Hand off
+to the user only when the stated outcome truly requires the external action
+and no supported local alternative remains.
 
-When a tool wraps, composes or inserts an artifact, read its caller contract:
-who owns entry points, wrappers and dependencies? Check the artifact as the
-consumer actually assembles it. Producer-only success is insufficient.
-If the primary build is unavailable, use an equivalent consumer in the
-workspace or keep composition unverified.
+## Report honestly
 
-Translate supported policy into actual caller behavior, not merely a derived
-field. Trace its authoritative source through configuration and the owning
-consumer; exercise refusal and terminal-error paths as well as success.
-An emitted setting is not enforcement until that consumer applies it.
+Say what you actually ran and what it showed. Don't claim something works if
+you haven't run it for real. A command that exited 0, an API that returned
+success, or a deploy that "completed" is not proof the effect happened;
+check the resulting state. Name anything still untested or unexplained.
 
-Close identity chains through actual loaded inputs: selected source, generated
-artifact, caller flags, dependency contents and runtime. A filename, claimed
-hash, manifest or emitted flag is insufficient when the next consumer may load
-different bytes or apply different policy. Preserve source/model/fixture
-differences instead of treating similar-looking outputs as interchangeable.
+## Review once
 
-Complete when the scoped diff is coherent, focused diagnostics pass, the
-consumer seam loads and the candidate is ready for real proof.
+When the real end-to-end run passes, run the repository's normal checks
+(lint, type check, existing tests, CI) and do one review pass of the diff.
+Fix verified must-fix findings, rerun the real path if the fix touched
+runtime behavior, and move on. Use `dual-review` only for risky changes:
+security, auth, data integrity, shared concurrency or public contracts.
 
-## 5. Prove behavior on the exact candidate
+For a CI failure, check whether it also fails on main before changing your
+code. Rerun a flaky job once; don't change the change just to get green.
 
-For runtime work, derive the claims owned by the current stage from the reviewed
-acceptance contract. Keep later-stage obligations pending in the plan; register
-their proof when that stage begins, not as pre-PR gates.
-Create stable `live-proof-<claim-id>` todos and
-`live_proof_receipts` rows immediately, initially `INCONCLUSIVE`. Use structured
-JSON receipts if session SQL is unavailable. After resumption, rederive claims
-from current-stage acceptance and reconcile them one-to-one with todos, rows
-and receipt paths. A partial or empty ledger is not completion.
+For UI changes, attach before/after screenshots with `visual-proof` and look
+at them. Use `walkthrough-video` only when the user asked for one.
 
-Read [live-proof-receipt](references/live-proof-receipt.md) when registering,
-fingerprinting, validating or reusing a claim. Use its existing validator,
-not a hand-written clean-commit identity for a dirty tree. Identity must cover
-tracked changes, relevant untracked/ignored files, configuration, actual
-dependencies, build/runtime/generated inputs and fixtures. Exclude only
-predeclared evidence outputs that cannot affect the executable candidate.
+## Land
 
-Record running identity mapping the process/build/model to that candidate.
-A retained watcher needs evidence it loaded the exercised changes; it need
-not be newer than the edit. One proof owner controls the candidate, process
-and fixture during live proof. Other agents and scheduled turns remain
-read-only there, advancing only independent work.
+Land when the real run does what the user asked, normal checks pass, the
+review has no open must-fix, and the diff is scoped. Follow the repository's
+commit, PR and merge rules. If the deliverable is a package or installed app,
+run the installed result once for real before calling it done.
 
-Exercise the supported real path and inspect its actual state, including
-intermediate checkpoints, terminal result and forbidden outcomes. Use the
-real model when behavior depends on it. Scripted or mocked success, an
-invocation returning success, and a helper printing PASS cannot replace
-platform/product observations. Read
-[live-harness-traps](references/live-harness-traps.md) when a helper, workflow,
-API harness, collector or substituted component participates in proof.
-Use `visual-proof` for graphical evidence and actually inspect its captures.
+Treat verified PR review comments as small fixes, not a reason to restart the
+loop.
 
-Treat login, MFA, JIT, account selection and protected input as a human handoff.
-The agent sets up and verifies the real protected-input page is visible,
-stable and usable before asking the user to act. A URL, copied code, launcher
-success or blank window is not readiness. Diagnose a broken handoff rather
-than transferring it. Continue already-authenticated state; reauthentication
-is a gate, not permission to inspect cached credentials or switch accounts.
-After the user acts, inspect the resulting state; dismissed prompts do not
-prove success. If the user is away and `agent-help` is available, notify once
-with the matching reason and a short non-secret label, then advance only
-independent work. Subjective acceptance stays pending until explicitly given.
+## Long or unattended work
 
-After candidate movement, write a change-to-claim impact map before choosing
-replays: each changed executable path, configuration, dependency, generated
-asset or fixture must name reached claims and why others are unaffected.
-Mark reached rows `STALE` and preserve old receipts under their execution
-identity. Reopen aggregate readiness until current-stage acceptance passes.
-
-Reuse results only when separate checked correspondence proves all relevant
-contents, modes, types, directory membership, configuration, dependencies,
-build/runtime/environment/generated inputs, callers and fixtures unchanged.
-Include the harness for deterministic results. Keep original candidate,
-process/model identity and observations untouched. Record a new complete
-target fingerprint and per-claim applicability separately. Commit/worktree
-movement alone does not require replay; unchanged source alone does not prove
-reuse. Unknown coverage or a changed relevant input requires new proof.
-Never manufacture old execution-time measurements after the fact.
-
-Run the receipt validator, with checked reuse where applicable. Copy accepted
-paths, target identity and result into the durable row and close its todo only
-on accepted `PASS`. `FAIL`, `BLOCKED`, `STALE` and `INCONCLUSIVE` remain closed
-gates. On failure, record the first divergent checkpoint, diagnose and fix it,
-then rerun the reached claim. Partial success cannot narrow acceptance.
-
-Complete when every current-stage externally observable claim has current
-accepted proof and no unexplained error, manual workaround or unverified
-current-stage criterion. Later-stage acceptance stays pending, not waived.
-
-## 6. Review and stage acceptance
-
-Revalidate affected claim receipts before review. Once they pass, run remaining
-deterministic checks proportionate to the lane and invoke `dual-review` with
-objective, acceptance, non-goals, lane, coherent diff, tests/guards, relevant
-design and actual proof results. Check local idiom and that guards fail for
-the intended reason without vacuity or rejecting authorized behavior.
-
-Use its bounded loop: discovery, fix/delta verification, then unresolved
-material findings only. Classify must-fix, verification-needed, follow-up and
-dropped findings; permit an honest zero-findings result. Disputed material
-blockers may use its selective verifier, not another full-diff reviewer.
-Critical security/authorization/data-integrity risks remain must-fix even
-when reproduction is difficult.
-
-Escalate to the `deep` code-review ensemble only for systemic/critical work
-with a concrete need: inseparable large reasoning scope, coupled independent
-owners/flows, unrecoverable boundary risk, or an unresolved material round-two
-blocker. Preserve runtime proof and default dual review; ensemble findings
-still enter the ordinary scope/risk gate. Use the real convention file and
-exact worktree/base/head; store its run under project/session, not `/tmp`.
-
-Review fixes get an impact map and reached diagnostics/proof before further
-review. Even a behavior-preserving executable edit within a exercised scope
-needs replay. Reuse unaffected evidence only through validated applicability.
-Stage acceptance reconciles its entire required claim set against one exact
-frozen reviewed candidate. Every current-stage claim must have accepted direct
-proof or checked reuse and the aggregate must pass.
-
-For broad CI failures, run the smallest equivalent canary on the frozen
-candidate. Compare with the exact base or main when repository health is
-suspected. Rerun only failed intermittent jobs on the same candidate, retaining
-the original failure and rerun evidence. A repeated failure remains unclassified
-until a focused check/control establishes its cause. Change the candidate only
-for a demonstrated candidate defect reaching changed behavior, not to get a
-green workflow; batch the correction and refreeze.
-
-After the final reviewed visual journey is frozen, use `walkthrough-video`
-when required. Rehearse, record, fully decode/inspect, host and bind the movie
-to the demonstrated candidate before PR work. Runtime movement makes it stale.
-Visual fixes may retain their required paired screenshots.
-
-Complete when current-stage acceptance, proportionate deterministic checks and review
-have no verified in-scope must-fix remaining.
-
-## 7. Land and preserve continuity
-
-Before a stage's landing or readiness, revalidate its complete receipt set on
-the exact target. Final release/run completion requires the full acceptance
-set, including all later-stage obligations. All applicable proof rows must be
-accepted PASS and their todos closed; checks/review must pass, the diff stay scoped, required visual
-evidence be attached and temporary artifacts be cleaned up. Use repository
-commit/merge/release policy and verify produced/published/installed bytes when
-the deliverable crosses those boundaries.
-
-Treat substantive verified PR review comments as fix deltas; hypothetical,
-adjacent or non-blocking comments do not restart the entire loop.
-
-For long/unattended work, `unattended-run` owns the initial implementation
-handoff, one four-hour liveness backstop and its schedule registry. Register
-this governing skill and relevant execution/context skills. Event-driven
+For long or unattended work, `unattended-run` owns the initial handoff, one
+four-hour liveness backstop and its schedule registry. Event-driven
 critical-path audits and material challenges remain immediate, not timer
-jobs. A liveness tick checks coherent state; it runs a full audit only for
-stale/inconsistent state. Stop reminders only when the actual Definition of
-Done is verified.
+jobs. Each liveness tick checks that real runs are still happening; it does
+not schedule new proving work.
 
-At phase resets, use `self-compact` only when permitted by the user's context
-instructions; the initial unattended handoff belongs to `unattended-run`.
-Persist the baton first: work order, lane, objective/acceptance/non-goals,
-remaining Done items, branch, delivered versus pending work, impact map,
-receipts/status/identities/divergence/unverified items, exact owners and
-integration boundaries. Systemic/critical batons also carry constraint
-provenance, open revisit/reframe conditions, current gates and admission,
-unserviced triggers, exact new user decisions and schedule registry.
+Before a reset or compaction, save a short baton: goal, what the last real
+run showed, the next real run to do, open failures, branch, owners, and any
+user decisions in their exact words. Use `self-compact` only when the user's
+instructions allow it.
 
-Stop scope expansion when work adds an unsupported subsystem, repeats the same
-unproductive internal-boundary repair, reviews adjacent issues, duplicates
-guards without distinct evidence, or continues after only non-blocking findings
-remain. Reframe the premise or use the existing bounded completion ladder.
-Land only when the material gates pass; otherwise preserve the named blocker
-and next supported action rather than claiming completion.
+Stop expanding scope when work starts adding subsystems the user didn't ask
+for, repeating the same internal fix without a better real run, or reviewing
+adjacent issues. If you can't finish, report the blocker and the next real
+run to try, not a claim of completion.

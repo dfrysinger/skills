@@ -1,6 +1,6 @@
 ---
 name: dual-review
-description: Bound dual review by evidence, scope, material risk, and a fixed round budget. Runs latest Claude Opus and latest non-mini/non-codex GPT in parallel, with finding-level verification only for disputed blockers. Use when a non-trivial diff needs review before landing, or when a systemic or critical design and its guards need pre-implementation review.
+description: Bound dual review by evidence, scope, material risk, and a fixed round budget. Runs latest Claude Opus and latest non-mini/non-codex GPT in parallel, with finding-level verification only for disputed blockers. Use when a non-trivial diff needs review before landing, run in parallel with real end-to-end runs and never in front of them; or, only for risky designs, to review a design once the first real run is possible.
 ---
 
 # dual-review
@@ -23,6 +23,11 @@ This protocol follows four review principles:
 
 Use for a non-trivial diff involving multiple files, behavior changes, error
 paths, shared state, persistence, concurrency, security, or domain logic.
+
+Review never blocks the first real end-to-end run. Run reviews in parallel
+with real runs and finish them before landing. An in-flight review is not a
+reason to wait: keep running, fixing and re-running the real path while it
+completes, and feed new real-run results into the next round.
 
 Do not use for typo-only, formatting-only, generated-only, dependency-only, or
 other trivial changes already covered by a deterministic check. Use a security
@@ -84,9 +89,8 @@ Before dispatch, prepare a packet containing:
 - directly relevant design/invariant documents;
 - directly relevant discovery evidence, such as a `scout` report, issue
   decisions, or repository conventions that constrained the chosen direction;
-- for a design review, its constraint-provenance record and recorded revisit
-  conditions;
-- latest targeted tests and live proof, when available;
+- for a design review, any existing constraint-provenance record;
+- the latest real end-to-end run results, when available;
 - prior kept findings for round 2 or 3;
 - for later rounds, the delta since the preceding review round.
 
@@ -100,15 +104,13 @@ behaviors, split it into reviewable slices before dispatch where practical.
 
 ### Design review branch
 
-When the subject is a design document or work order, load and give both
-reviewers
+Review a design document or work order only for risky designs (auth,
+security, data integrity, public contracts, shared concurrency), and never
+in front of the first real run once one is possible: if the first slice can
+execute, run it and review in parallel. Load and give both reviewers
 [`references/design-scope-lens.md`](./references/design-scope-lens.md).
-For a systemic or critical design, first ensure there is one current focused
-independent review from
-[`constraint-challenge`](../constraint-challenge/SKILL.md). When no current
-record has a gate that permits this design review, stop and return to the
-governing `design-doc` process to invoke that skill. Include the current result
-in both reviewers' evidence packet.
+Include any existing `constraint-challenge` result in the packet; do not
+require one before reviewing.
 
 Architecture and scope are reviewed before implementation detail. The lens is
 the single source of truth for supported-caller, inherited-constraint,
@@ -327,12 +329,8 @@ enforcement unless runtime counters and cancellation prove it.
 
 Default budget: **two substantive rounds plus one resolution-only round**.
 
-Design documents use the default budget. For an executable guard that must
-exist before implementation, use a narrower budget: **one discovery round plus
-one fix-verification round only**. There is no third pre-build guard round.
-Remaining non-material suggestions become follow-ups; unresolved material
-guard defects enter the autonomous completion ladder below before
-implementation.
+Design documents use the default budget. Guards and harnesses are reviewed
+with the code they ship in, not as a separate pre-build gate.
 
 ```text
 round 1: broad independent review
@@ -436,10 +434,8 @@ The normal dual-review protocol is complete when:
 4. any verifier was finding-scoped and introduced no new issue;
 5. the review and autonomous closure budgets were respected.
 6. for a design review, both reviewers applied the architecture and scope lens
-   and their output records `design_scope_lens.applied: true`; and
-7. for a systemic or critical design, a fresh-context constraint challenge
-   produced a current record whose gate permits this review, and that record is
-   included in the review packet.
+   and their output records `design_scope_lens.applied: true`.
 
 `constraint-challenge` completes independently; it does not require either
-normal reviewer family or a dual-review finding round.
+normal reviewer family or a dual-review finding round, and neither blocks a
+real end-to-end run.
