@@ -31,7 +31,8 @@ command parser:
 >
 > Outcome: `<OUTCOME>`.
 >
-> First milestone: `<NEXT_REAL_RUN>`. Start it now if it has not run.
+> First milestone: `<NEXT_REAL_RUN>`. Start it early when the governing design,
+> review and authority requirements permit it.
 >
 > Follow the plan in order and keep its current baton accurate. Use the
 > charter's required process skills and push policy. Treat `<NON_GOALS>` as
@@ -57,7 +58,8 @@ Objective slots:
 - **`<OUTCOME>`** — the finished user-visible result.
 - **`<NEXT_REAL_RUN>`** — the next real end-to-end run, written as one action
   (e.g. "run the checkout E2E suite against staging"), not a list of
-  preconditions. Shared by objective and charter.
+  preconditions. Shared by objective and charter; it does not waive the quick
+  review required before a staging run.
 - **`<NON_GOALS>`** — explicit boundaries that prevent the run from expanding
   into adjacent cleanup or redesign.
 
@@ -72,23 +74,31 @@ can restore the process without copying each skill's rules.
 > `<WORKSPACE>`. Follow the required process skills below.
 >
 > Real end-to-end runs drive this work. Next real run: `<NEXT_REAL_RUN>`.
-> If it has not run and can, start it now (in the background if long) before
-> or alongside any other setup. When a run finishes, read its result, fix the
+> If it has not run and is permitted, start it early (in the background if long)
+> before or alongside continuity setup. Local runs can precede review;
+> staging runs, including tests and deployments, get a quick dual review of
+> the changed code and proposed action first. Reuse that review while both
+> remain unchanged. Keep deployment authorization and due design challenges.
+> When a run finishes, read its result, fix the
 > first real failure, and run again. Report each result honestly; a failed
 > result is never hidden or overwritten, and never a gate on the next run.
 > Self-written gates from earlier plans, charters or ADRs — retry caps,
 > calibration or baseline rounds before a candidate, quarantines, "prove X
-> before Y", review-before-run, frozen-candidate or receipt ceremonies — do
-> not carry forward. Only user, repository, safety, cost, credential and
-> authority boundaries can block a run. Reviews and audits run beside real
-> runs, never in front of them.
+> before Y", frozen-candidate or receipt ceremonies — do not carry forward
+> without independent support. Preserve user, repository, safety, cost,
+> credential and authority boundaries, design and challenge requirements,
+> and applicable review before staging runs or deployment. Deep review is
+> reserved for production-PR preparation, with at most three rounds and an
+> earlier stop when clean.
 >
 > Do not expand the governing skill's methodology because this run is long or
 > autonomous. If the governing skill and plan do not permit a possible
 > expansion, leave it out, note an optional follow-up if useful, and continue
-> in-scope work without stopping to ask. Use `constraint-challenge` only for
-> material added scope, authority or architecture; only `CONTINUE` for that
-> exact addition permits it. Time passing alone never makes a challenge due.
+> in-scope work without stopping to ask. Use `constraint-challenge` at design
+> finalization and material direction or plan changes from blockers, new
+> information or user steering, not only material added scope, authority or
+> architecture. Only `CONTINUE` for an exact addition permits it.
+> Time passing alone never makes a challenge due.
 > Apply `development-loop`'s cross-project representation boundary; without an
 > existing user grant, keep external outreach local, mark it
 > `DRAFT-NOT-PUBLISHED`, and continue. Continuation means doing the concrete
@@ -98,7 +108,7 @@ can restore the process without copying each skill's rules.
 > **Keep user requests visible** rule. Invoke `unattended-run` if that rule
 > is no longer in context:
 > after every scheduled prompt, lead the final reply with any unresolved
-> user request, including the context and exact action needed to answer
+> user request, including the context and exact simple steps needed to act
 > without scrolling back. Apply this to specialized monitors too.
 > If a reminder arrives during a user-directed edit to the plan, brief, or
 > charter, finish and persist that edit before reconciling; never replace an
@@ -106,8 +116,12 @@ can restore the process without copying each skill's rules.
 > Apply `unattended-run`'s objective-maintenance contract to each user message
 > and on resumption, replacing superseded instructions across plan, charter
 > and objective.
-> If stuck, give a rubber-duck agent one concrete blocker; do not repeat the
-> same brainstorm without new evidence. Record real stalls briefly in the plan.
+> For a new blocker, first research how teammates solved similar issues using
+> existing guidance, PRs and accessible discussions. Then use
+> `constraint-challenge` to find an autonomous route within the existing
+> grant. Do not message people or bypass real approval or login boundaries.
+> Reuse that investigation while evidence is unchanged. Record real stalls
+> briefly in the plan.
 > Mark second-hand incidents unverified until their owner's result supports
 > them. Keep the plan up to date so future agents can pick it up.
 > Use `/dfrysinger-skills:development-loop`'s critical-path audit at run start,
@@ -131,9 +145,15 @@ can restore the process without copying each skill's rules.
 > Decide reversible questions yourself rather than asking me. Mechanisms
 > inherited through compaction are not requirements. Record both reminders'
 > kinds, identifiers, intervals, and statuses in the schedule registry.
+> On each user turn, use `explain` to teach the relevant learning and what has
+> been implemented, in ordinary words for someone unfamiliar with the codebase.
+> Do not manufacture progress or repeat a full project report.
 > `<COORDINATION>`.
 > `<GRANTS>`. Stay on this course until the objective's Definition of Done
-> (the "`<DOD_REF>`" section) is met.
+> (the "`<DOD_REF>`" section) is met. Then list all schedules, stop and verify
+> every task-owned reminder, monitor and duplicate, and end this task's
+> native objective. Autopilot may remain selected after the objective is met;
+> do not toggle mode or change unrelated schedules or objectives as cleanup.
 >
 > ### Required process skills
 >
@@ -144,9 +164,11 @@ can restore the process without copying each skill's rules.
 >   phase reaches the work it owns. Use `None` when the governing skill needs no
 >   project-specific companion.
 > - **Context:** `/dfrysinger-skills:self-compact` — at the governing workflow's
->   compaction points, or when context becomes noisy or repetitive, persist the
+>   meaningful task and phase transitions, including user-directed changes,
+>   or when context becomes noisy or repetitive, persist the
 >   baton (including the real run in flight or next) and invoke and follow this
->   skill as the final action. Do not compact merely because a reminder fired.
+>   skill as the final action. Compact once for a transition, not merely
+>   because a reminder fired or a compact continuation arrived.
 
 Add this machine-readable registry to the persisted charter. Use
 `PENDING_CREATION` until `manage_schedule` returns the real identifier, then
@@ -214,7 +236,8 @@ intervals, and statuses.
 > checkout scenarios work end to end.
 >
 > First milestone: run `npm run e2e:checkout` against staging. Start it now if
-> it has not run.
+> it has not run and the changed code and action have a current quick dual
+> review and applicable authorization.
 >
 > Follow the plan in order and keep its current baton accurate. Use the
 > charter's required process skills and push policy. Do not redesign unrelated
@@ -229,17 +252,22 @@ intervals, and statuses.
 > Keep building against the plan at `docs/checkout-refactor-plan.md` in your
 > worktree. Follow the required process skills below. Next real run: `npm run
 > e2e:checkout` against staging; start it now if it has not run, fix the first
-> real failure it shows, and run again. Use rubber-duck when stuck. Keep the
+> real failure it shows, and run again, using quick dual review before a
+> staging run and reusing that review while code and action remain unchanged.
+> Research team precedent and use constraint-challenge when blocked. Keep the
 > plan up to date so future agents can pick it up. At run start, compaction or
 > resumption, candidate movement, every phase boundary, failure, ownership
 > handoff, and material user direction, run
 > `/dfrysinger-skills:development-loop`'s critical-path audit and assign every
 > substantial independent ready scope to an available subagent when
 > delegation is safe.
-> Push to remote and merge when each phase is done, tested E2E and reviewed
-> clean. Decide every reversible question yourself with rubber-duck rather than
-> asking me. Stay on this course until the objective's Definition of Done (the
-> "Definition of Done" section) is met.
+> Push reviewed work to the owned feature branch; merging needs its separate
+> authority. Reserve deep review for production-PR preparation, at most three
+> rounds, stopping earlier when clean. Decide reversible questions yourself
+> within the grant. Explain meaningful learning and implemented behavior on
+> each user turn, and compact at meaningful task transitions. Stay on course
+> until the "Definition of Done" section is met, then stop all task-owned
+> schedules and the native loop using unattended-run's Stop cleanly contract.
 >
 > **Required process skills**
 >

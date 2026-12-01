@@ -52,10 +52,12 @@ to paste when that handoff is unavailable.
   reported as success for an idle session.
 - `/allow-all` remains user-controlled. Print it when needed; never
   include a permission escalation in the objective handoff.
-- Autopilot mode is sticky by default for the next prompt. This is expected and
-  requires no cleanup after the current objective finishes.
-- The skill must not enqueue `/autopilot off`, change `stayInAutopilot`, or
-  otherwise alter the user's selected mode.
+- At task completion, follow the skill's **Stop cleanly** contract: inspect
+  all schedules, stop and verify every task-owned reminder and monitor, and
+  finish the native objective. The completed objective stops the current
+  work; autopilot may remain selected for the next prompt.
+- Do not enqueue `/autopilot off`, change `stayInAutopilot`, global defaults,
+  or another task's objective as cleanup.
 - Escape / Ctrl+C cancels and stops autopilot from continuing.
 
 The SDK handoff establishes native objective state and selects autopilot mode

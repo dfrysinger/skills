@@ -16,10 +16,10 @@ require() {
 	fi
 }
 
-require 'Arm continuity for a long systemic or critical design' "$design_doc"
-require 'before launching the first' "$design_doc"
-require 'asynchronous owner' "$design_doc"
-require 'return the work order to' "$design_doc"
+require 'Keep design work moving' "$design_doc"
+require 'unattended-run.*default at task start' "$design_doc"
+require 'completed challenge or review output as a continuation event' "$design_doc"
+require 'reuse compatible continuity' "$design_doc"
 require 'development-loop' "$design_doc"
 require 'Design-incubation mode' "$skill"
 require '30-minute.*liveness and recovery backstop' "$skill"

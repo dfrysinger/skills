@@ -1,6 +1,6 @@
 ---
 name: unattended-run
-description: Keep a long, unattended Copilot CLI run moving through real end-to-end runs, with an hourly progress nudge, a four-hour charter check, event-driven governance, and an optional autopilot objective. Use when starting a long autopilot or `/goal` run against a plan doc, sharpening its objective, or preventing drift or idle stalls across context compactions.
+description: Keep every work task moving with end-to-end runs, blocker recovery, user updates and task-owned cleanup. Use when starting any design, implementation, investigation or evaluation task, attended or unattended; maintain existing continuity instead of nesting it.
 ---
 
 # unattended-run
@@ -11,25 +11,32 @@ An unattended run makes progress by running the target behavior end to end
 for real, fixing the first real failure, and running again. Everything else
 here keeps that loop alive across compactions.
 
-- **Start the real run first.** If the target behavior can execute and has no
-  real end-to-end run yet, start that run in this turn, before or alongside
-  continuity setup. Background it when it is long (async Bash or a background
-  agent). Writing the charter, arming reminders and the objective handoff must
-  not delay it.
+- **Start an allowed real run early.** If the existing target behavior can
+  execute and has no real end-to-end run yet, run the smallest integrated
+  case in this turn, before or alongside continuity setup. Background it when
+  long. New implementation still follows the design work order. Staging runs,
+  including tests and deployments, need a quick `dual-review` of the changed
+  code and proposed action first, plus applicable authorization.
 - **Name the next real run as the first milestone.** The charter and objective
   state the next real end-to-end run as an action ("run X through Y"), not as
   a list of preconditions.
-- **Drop self-written gates on starting a run.** When reconciling an existing
+- **Drop unsupported self-written gates on starting a run.** When reconciling an existing
   plan, charter, brief or ADR, do not copy gates the agent wrote for itself
   that delay a real run: calibration or baseline-only rounds before a
   candidate, run-count caps, quarantines, "prove X before Y",
-  review-before-run, frozen-candidate or receipt ceremonies. Keep user,
+  frozen-candidate or receipt ceremonies. Do not discard required design,
+  challenge or pre-deployment review as "self-written." Keep user,
   repository, safety, cost, credential and authority boundaries, keep the
   Definition of Done's acceptance as completion criteria (rerun only what a
   change could affect), and never silently retry an action whose external
   side effect is ambiguous.
-- **Reviews run beside real runs, never in front.** An in-flight review,
-  audit or challenge never blocks starting or repeating a real run.
+- **Match review to the action.** Local end-to-end runs and already-reviewed,
+  authorized operations can continue alongside unrelated reviews. Complete
+  due design challenges before dependent implementation and quick dual review
+  before a staging run. Reuse that review while the code and action are
+  unchanged; changes affecting the reviewed behavior reopen it. Deep review
+  belongs at production-PR preparation, not
+  every staging iteration. An unrelated review does not stop independent work.
 - **Reminders push real runs.** Each scheduled nudge checks that real runs
   are happening and starts the next one.
 
@@ -41,8 +48,9 @@ Four mechanisms keep the run alive:
 - **Event-driven governance** — `development-loop`'s critical-path audit at
   task start, compaction or resumption, candidate movement, phase boundaries,
   failures, ownership handoffs, and material user direction. Use
-  `constraint-challenge` only for material expansion of scope, authority or
-  architecture; it never precedes a real run.
+  `constraint-challenge` at design finalization and material changes of
+  direction or plan, including blockers, new information and user steering,
+  as well as material scope, authority or architecture changes.
 - An **hourly progress nudge** — keeps current work and real runs moving with
   safe parallelism, without interrupting a coherent task for a plan audit.
 - A **four-hour charter check** — reads the plan and charter, reconciles owner
@@ -72,8 +80,9 @@ the resolved session ID. This is expected and is **NOT a blocker**:
   permission escalation remains an explicit user choice.
 - Do not tell the agent to call `task_complete`; the objective defines
   observable completion and the CLI handles the transition.
-- Autopilot remaining selected after completion is expected; do not turn it
-  off as cleanup.
+- Completion includes ending this task's native objective and stopping every
+  task-owned schedule. Leave selected autopilot mode on so the user can
+  re-task the agent; do not change mode or global defaults as cleanup.
 - The SDK request bypasses the native message FIFO. Run the helper detached and
   end the current turn; its 360-second maximum confirmation wait bounds the
   watcher. To self-compact during a run, use `self-compact`, which submits
@@ -88,10 +97,13 @@ earlier in the same turn so it keeps going.
 
 ## When to use
 
-- A run long enough that context compaction will happen before the plan is
-  done, run unattended.
-- For a short, attended task that fits in one context window, skip this and
-  just do the work.
+- Use this for every work task, including short attended tasks. Reuse an
+  active compatible run; do not create a nested charter, objective or timer
+  pair for each subtask or user reply. A short task can use the existing plan
+  or a concise session baton rather than a new operational document.
+- Greetings, acknowledgements and direct answers with no ongoing work do not
+  need a background run. Completion still reconciles any existing task-owned
+  continuity. Do not confuse a side question with completion of the work.
 - When `design-doc` has a durable decision record and work-order path but is
   still drafting or reviewing the design, use the bounded design-incubation
   mode below instead of the normal implementation charter.
@@ -128,9 +140,11 @@ governing skill's methodology (for skill evaluation, `skill-evaluation` owns
 test design). Do not add infrastructure, harnesses or dependencies because the
 run is long. If the governing skill and plan do not permit a possible
 expansion, leave it out, note an optional follow-up if useful, and keep
-advancing in-scope work without stopping to ask. For a material expansion of
-scope, authority or architecture, use `constraint-challenge`; only `CONTINUE`
-for that exact addition permits it.
+advancing in-scope work without stopping to ask. At design finalization or a material direction or plan change, including one
+caused by a blocker, new information or user steering, use
+`constraint-challenge` before dependent work. For a material expansion of
+scope, authority or architecture, only `CONTINUE` for that exact addition
+permits it. A narrower permitted action may proceed without the addition.
 
 Apply `development-loop`'s cross-project representation boundary. Without an
 existing user grant for an external action, keep any useful outreach artifact
@@ -143,6 +157,31 @@ A genuine human-only gate is a conditional wait, not the end of the run. Ask
 for the exact action, say the run resumes automatically when it is observed,
 and name what you will inspect next. Failed setup alone is not proof that user
 approval is needed.
+
+## Try to unblock the work before escalating
+
+For a concrete new blocker, first research how teammates solved the same or
+an analogous problem. Search existing repository guidance, issues, PRs,
+runbooks and accessible team discussions; reuse a supported route rather than
+building a replacement service or test framework. This is read-only research,
+not permission to message people or request access. Keep the search bounded
+to the missing fact; no useful precedent is an honest result, not a reason to
+wait indefinitely.
+
+Then use `/dfrysinger-skills:constraint-challenge` to question the blocking
+assumption and compare the smallest route that stays within the user's grant.
+Do not treat a real credential, approval or policy boundary as disposable.
+A material change updates the design and active plan before affected work.
+Record the precedent or search result, challenge decision and next action in
+the existing baton. One bounded rubber-duck pass may help with a remaining
+technical question; it does not replace the challenge.
+
+If no autonomous route remains, give the user simple, exact numbered steps:
+where to go, what to select or run, and what result unlocks progress. Say what
+you already tried and what will resume. Do not ask for passwords in chat.
+Each scheduled response repeats the unresolved instructions as required
+below. Reuse the investigation while evidence is unchanged; do not repeat
+searches, brainstorms or blocked side effects on every tick.
 
 An exclusive owner applies only to its overlapping lane; continue disjoint
 ready work. Remediation is complete when the observable operational outcome
@@ -174,7 +213,7 @@ rules, and do not create extra reminders merely to repeat a request.
 ## Steps
 
 Step order is for continuity setup only. If a real end-to-end run is
-possible and has not happened, launch it first (backgrounded if long), then do
+permitted and has not happened, launch it early (backgrounded if long), then do
 steps 1–3 while it runs.
 
 ### 1. Draft the charter and the objective
@@ -197,11 +236,24 @@ acceptance, authority, workspace or next action; preserve consequential
 direction verbatim in the decision record. Questions and tactical suggestions
 do not change the grant.
 
+Answer the user's message and use `explain` to bring them along: briefly say
+what was learned, what has been implemented and how the relevant pieces fit
+together. Assume no knowledge of the codebase or technology. Distinguish
+observed behavior from plans, do not invent progress, and scale the teaching
+to the question rather than repeating an unchanged project tour.
+
 When direction changes the contract, replace superseded clauses in ALL active
 instruction surfaces (plan, charter, objective), moving history to linked
 non-operative records while keeping unresolved requirements, owner boundaries
 and valid grants. Rewrite an inaccurate objective in place and refresh it
 through the SDK handoff; routine progress belongs in the baton.
+
+For a material direction or plan change, run `constraint-challenge` against
+the new route. At the resulting task transition, persist the current decision,
+owners, next action and any user request, then use `self-compact` before
+starting the new phase. Compact once for that transition, not again merely
+because the continuation or a reminder arrived. Preserve live operations and
+their owners rather than restarting them.
 
 When reconciling an inherited plan, charter or ADR, apply the core rule: drop
 self-written gates that delay a real run instead of copying them forward.
@@ -245,8 +297,8 @@ nudge keeps work moving without a mandatory audit or task switch. The audit:
 - assigns every substantial independent ready scope to an available subagent
   with a separate ownership boundary, or executes cheap direct work;
   for every scope left unowned, names its actual dependency. An active owner on one lane
-  does not close the audit on other ready lanes; reviews and audits in flight
-  run beside real runs, never in front of them;
+  does not close the audit on other ready lanes. Reviews run alongside
+  permitted local work, but quick dual review precedes staging runs;
 - for every delegated agent, records scope, owned path, workspace or branch,
   expected result, and a routable address (`name@machine` for mailbox agents,
   exact agent ID for native subagents) in the baton. Preserve user-assigned
@@ -259,22 +311,23 @@ nudge keeps work moving without a mandatory audit or task switch. The audit:
 - keeps the coordinator on integration, decisions, unblocking, and unowned
   critical-path work.
 
-When genuinely stuck, give one rubber-duck pass a concrete blocker; do not
-repeat the same brainstorm on unchanged evidence. Record each real stall in
+When genuinely stuck, follow **Try to unblock the work before escalating**:
+research team precedent, then use `constraint-challenge` for an autonomous
+route. Record each real stall in
 the plan in a line or two: expected, observed, first divergence, next real
 run. Label second-hand reports unverified until the owner's result supports
 them. "Use subagents liberally" alone is not a delegation contract; the
 charter names any user-assigned roster and its coordination surface.
 
 If the run uses skill-evaluation's efficiency projections, follow that skill's
-`audit-efficiency` reference at result and failure events; it informs the
-next run and never gates it.
+`audit-efficiency` reference at result and failure events. It does not replace
+the governing skill's authorization or experiment-design boundaries.
 
 The plan must carry a plain **Definition of Done** covering exactly this run's
 scope, under a unique heading both artifacts point at, stated as observable
-end-to-end results. If it is missing, write it first — with `design-doc` for
-systemic or critical work, or at `development-loop`'s handoff point for
-bounded work. For systemic work, link the design decision record; mechanisms
+results. If it is missing, write it first, normally with `design-doc`; a
+bounded task gets a short design rather than a default exemption. Link its
+decision record; mechanisms
 inherited through compaction are not binding requirements.
 
 Existing charters may still name a two-hour charter reminder, an eight-hour
@@ -366,8 +419,11 @@ manage_schedule action=create interval=4h \
   critical-path audit against the plan: verify workspace, objective, phase,
   the latest real end-to-end run and its result, owner routes or explicit
   blockers, and ALL independent ready scopes. If no real end-to-end run has
-  happened since the last check and one is possible, start it now. Drop
-  self-written gates that delay a real run.
+  happened since the last check and one is permitted, start it now. Keep
+  design and challenge requirements, quick dual review before staging runs,
+  and deployment authorization; drop only unsupported self-written gates.
+  For a new blocker, research how teammates solved it and use
+  constraint-challenge to find an autonomous route before asking the user.
   Repair stale, missing, duplicated, or inconsistent state without disturbing a run in flight.
   If the charter records an unresolved implementation-objective handoff, repair it from its durable
   state. For `prepared`, verify native objective state and inspect the SDK
@@ -387,7 +443,9 @@ manage_schedule action=create interval=4h \
   triggers a full re-brief or constraint challenge. When the shared
   Definition of Done is verified,
   stop BOTH registered schedules and every duplicate pointed at this
-  charter; verify absence. Apply the Keep user requests visible rule:
+  charter plus every task-owned specialized monitor; list all schedules and
+  verify their absence without stopping unrelated work. Follow Stop cleanly
+  to end the task-owned autopilot loop. Apply the Keep user requests visible rule:
   if a user action remains unresolved, lead the final reply with
   Action needed from you and repeat the self-contained request."
 ```
@@ -399,19 +457,24 @@ manage_schedule action=create interval=1h \
   prompt="Keep going on the work already underway. Check that real
   end-to-end runs are happening: if one finished, read its result, fix the
   first real failure, and start the next run; if none has run and one is
-  possible, start it now. Reviews and audits run beside real runs, never in
-  front. Use safe parallelism when independent work is ready or the current
+  permitted, start it now. Local runs can precede review; staging runs need
+  quick dual review of the changed code and action first. Reuse a current
+  review while those remain unchanged. Use safe parallelism when independent work is ready or the current
   action is waiting. This hourly nudge does not interrupt a coherent task or
   require a plan audit; the four-hour charter check owns that audit. If
-  genuinely stuck on a concrete new blocker, use one bounded rubber-duck pass
-  to find a distinguishing next action; do not repeat unchanged brainstorms.
+  genuinely stuck on a concrete new blocker, first research how teammates
+  solved it, then use constraint-challenge to find an autonomous route within
+  existing authority. One bounded rubber-duck pass can help with a technical
+  question. Do not repeat unchanged searches or brainstorms.
   If an unresolved implementation-objective handoff is already recorded,
   invoke unattended-run and repair it exactly as its four-hour charter check
   prompt specifies; never automatically retry the same deduplication
   identity, including an `ambiguousSideEffect` receipt.
   Report each run's result honestly; a failed result is never hidden or
   overwritten, and never a gate on the next run. When the shared Definition
-  of Done is verified, stop BOTH registered schedules and verify absence.
+  of Done is verified, stop BOTH registered schedules and every task-owned
+  monitor or duplicate; list all schedules and verify absence. Follow Stop
+  cleanly to end the task-owned autopilot loop.
   Apply the Keep user requests visible rule: if a user action remains
   unresolved, lead the final reply with Action needed from you and repeat
   the self-contained request."
@@ -485,17 +548,22 @@ macOS notification.
 fallback was printed because SDK targeting was unavailable.
 
 ### 4. Stop cleanly when the Definition of Done is met
-When every Definition-of-Done item is met by a real end-to-end result:
+When every Definition-of-Done item is met by its required observable result:
 
-1. Stop every schedule identifier in the charter registry and every live
-   schedule pointed at this charter with `manage_schedule action=stop`, verify
-   their absence with `manage_schedule action=list`, and persist their stopped
-   state.
-2. Finish normally using the completion mechanism exposed by autopilot.
+1. List all active schedules, not only the two registered IDs. Stop every
+   task-owned schedule with `manage_schedule action=stop`: progress, charter,
+   design, specialized monitors, duplicates and superseded entries, including
+   any missing from the registry. Identify ownership from the task or charter
+   pointers; do not stop unrelated work or guess ownership.
+2. Re-list to verify every identified task-owned schedule is absent and
+   persist their stopped state. An empty registry alone is not verification.
+3. Finish the native objective with the host's normal completion mechanism.
+   The objective being met ends the current work; autopilot may remain selected.
+   Leave it selected so the user can re-task the agent.
+   Do not enqueue `/autopilot off`, change `stayInAutopilot`, or otherwise
+   change the user's selected mode or global defaults as cleanup. Do not
+   disable a newer or unrelated objective.
 
-Autopilot remaining selected afterward is the current CLI default and requires
-no cleanup. Do not enqueue `/autopilot off`, change `stayInAutopilot`, or
-otherwise alter the user's selected mode.
-
-**Complete when** both registered schedules are stopped and the verified
-task has finished normally.
+**Complete when** all task-owned schedules are verified absent and the verified
+task's native objective has finished. Selected autopilot mode is not unfinished
+cleanup.
