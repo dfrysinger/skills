@@ -1,9 +1,12 @@
 # Executable repository tasks
 
 A `repository-task` case gives a candidate an editable source snapshot, captures
-its patch, and grades that patch in fresh offline containers. Executable results
-and independent behavioral judgments are separate. The evaluator does not
-change the target skill.
+its patch, and grades that patch in a fresh environment. Start with the
+[writable Actions route](large-actions-campaign.md#run-one-writable-task) if the
+case can run on a hosted machine with ordinary build tools. Use the container
+procedure below when the case actually needs that image or its offline
+runtime. Executable results and independent behavioral judgments are separate.
+The evaluator does not change the target skill.
 
 ## Author a case
 

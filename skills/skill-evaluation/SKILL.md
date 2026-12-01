@@ -76,9 +76,12 @@ after a different action.
 Match the runtime to the outcome:
 
 - **Response-only:** `skill` and `view` can test a decision or proposal.
-- **Performed work:** use an editable
-  [repository task](references/repository-tasks.md) or the required actual app,
-  service and operational state.
+- **Edit, build, or test:** use a [writable Actions task](references/large-actions-campaign.md#run-one-writable-task)
+  with an editable checkout and a fresh grading job. Start with ordinary
+  source and the project's own commands.
+- **Live product behavior:** use the actual app, service, and operational state
+  when the claim depends on them. An offline source task does not prove a
+  staging deployment or live integration.
 - **Selection or recovery without steering:** replay the ordinary trigger
   through a route without added diagnosis or forced target loading. The
   [selection procedure](references/skill-selection.md) separates attempted

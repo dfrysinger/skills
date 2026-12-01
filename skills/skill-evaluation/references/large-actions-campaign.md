@@ -10,6 +10,55 @@ included scripts and workflow template are product-neutral. Keep each corpus,
 hidden evaluator payload, release asset, and result in a private carrier
 repository.
 
+## Run one writable task
+
+Use the corpus's existing split workflow when the agent needs to edit files,
+build, or run tests. Use a response-only case for advice or a decision. Use a
+live product run only when the claim depends on the deployed app or service.
+
+```text
+Candidate-only archive -> writable checkout -> patch + transcript
+                                                   |
+Full private archive -----------------> fresh checkout + independent checks
+                                                   |
+                                          verdict + judge results
+```
+
+1. **Start with source.** Reuse one existing case or a small source slice.
+   Give the agent the normal build or test command and a public example that
+   reaches the requested behavior. Keep the reference patch and held-out
+   checks out of the checkout. Use the runner's installed tools or a pinned
+   setup step. Add an image or dependency archive only when the case needs it.
+2. **Choose the split host route.** In a carrier that supports macOS host
+   grading, set `runtime.platform` to `os: macos`, `architecture: arm64` and
+   `grading.execution: host`. Bind commands to the actual workspace, not a
+   container-only path. Use `runtime.nodeVersion` when the carrier supports
+   that optional binding. The split route does not support external dependency
+   archives. Confirm the candidate job receives only the candidate archive and
+   the fresh grading job receives the full archive.
+3. **Seal and run one case.** Start from a working case in the same carrier.
+   Reuse its package runtime and the
+   [existing packer](distributed-campaign-tooling.md#build-split-payloads).
+   Pin candidate and judge models available to that runner before sealing.
+   Verify the candidate archive excludes hidden answers. If the route or
+   grader is new, use the cheapest hosted control: the unchanged source
+   should miss the target, and a known-good patch should pass it and preserve
+   regressions. Reuse matching proof. Publish both archives and the completion
+   map as private assets. [Dispatch the existing workflow](#start-with-the-existing-workflow)
+   with those assets, their checksums, and one `attempt_id`. Set
+   `max_parallel: "1"` in the input file for `gh workflow run --json`.
+4. **Read what happened.** Verify the retained checksums. Read the transcript
+   for actual edits and commands reaching the changed behavior, not just the
+   final reply. Read the fresh reconstruction and test receipts for the
+   executable verdict. Keep judge results separate. If judging or retention
+   fails, [resume that stage](#6-recover-stages-without-replaying-candidates)
+   from the original artifact, not from a new agent run.
+
+The split route above is for source-based development tasks, not hostile-code
+isolation. If your carrier cannot provide the split and its required tools,
+name that prerequisite. Do not substitute a read-only case or hand the agent
+the hidden package.
+
 ## Start with the existing workflow
 
 1. Locate the corpus's private evaluation repository, Actions workflow,
