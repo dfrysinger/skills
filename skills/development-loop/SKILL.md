@@ -130,8 +130,18 @@ schema, migrations or stored data, shared concurrency, security or privacy
 boundaries, production infrastructure, or a new subsystem. Get to a real run
 as soon as the first slice can execute.
 
-Read the nearest sibling code before adding a handler, model or test, and
-match its patterns. Keep unrelated refactors out of the diff.
+**Reuse before extending; extend before creating.** Look for the existing
+helper, component, state owner, API or test setup that can carry the current
+need. Prefer a small extension of the appropriate existing owner over a new
+abstraction or service. Create something new only for a concrete gap that
+reuse or a reasonable extension cannot address; explain that gap, not a
+hypothetical future use.
+
+Follow the repository's existing architecture and patterns. Read the nearest
+sibling code before adding a handler, model or test, and match its naming,
+validation, error handling and data-access conventions. Make a necessary
+architectural departure explicit in the design rather than introducing a
+parallel pattern inside a local fix. Keep unrelated refactors out of the diff.
 
 Use `constraint-challenge` at design finalization and before following a
 material change in direction or plan, whether it expands, narrows or replaces
@@ -139,6 +149,18 @@ the approach. Blockers, new evidence and user steering can all trigger it.
 Update the design and challenge the changed decision, not the whole task
 after every failed test. Continue unchanged, authorized local runs while that
 decision is pending; a changed trust boundary needs its own clearance.
+
+Apply the challenge's decision to the exact next action, not merely the same
+project. Reuse its result while the actors, authority, operation, effects and
+protected boundary are unchanged. When the decision narrows or reframes the
+approach, update the work order before affected implementation. An unresolved
+addition blocks that addition, not independent authorized work. The
+[`constraint-challenge` decision rule](../constraint-challenge/SKILL.md#decision-rule)
+owns these judgments; do not add another gate-label scheme or ledger here.
+
+Repeated repairs that only move a failure between internal boundaries without
+end-to-end progress are a reason to revisit the approach, not add another
+subsystem. Diagnose the failure before challenging the proposed response.
 
 ## Critical-path audit
 
@@ -175,13 +197,31 @@ through the known route, and keep going on other work.
   accounts beyond what the user authorized. Owned staging and test environments
   still require authority for the exact operation, revision and effects, plus
   the applicable pre-deployment review.
-- Login, MFA, JIT and account selection are a human handoff. Get the real
-  sign-in page up and working, then ask the user to act, then check the
+- Real-account login, MFA, JIT and account selection are a human handoff. Get
+  the real sign-in page up and working, then ask the user to act, then check the
   result. Don't inspect cached credentials or switch accounts to get around
   it. If the user is away and `agent-help` is available, notify once and keep
   working on other things.
 - Repository-local branches, commits and PRs follow the repository's rules
   and the run's push policy.
+
+Before adding a security control, name the protected asset, the actual actor
+and who controls its choices, the operation to prohibit, and the independent
+requirement or policy that makes it unauthorized. Classify control per
+operation and influence path, not an entire process merely because it calls
+a model. Owner-reviewed deterministic orchestration remains owner-controlled
+unless another actor can alter or invoke it outside that approval.
+
+Distinguish an attacker or model expanding its authority from an owner's
+deliberately authorized action. A deliberate owner grant is not privilege
+escalation; preserve independently required mediation and external policy
+limits without inventing a blanket restriction on the owner's choices.
+If that distinction is unresolved, return to design and `constraint-challenge`
+rather than inventing a guard. That skill owns the detailed
+[actor and authority analysis](../constraint-challenge/SKILL.md#method).
+
+Preserve consequential user decisions verbatim with stable event identifiers
+in the existing decision record; summaries do not replace their authority.
 
 Representing the user in another project is a separate external action.
 Creating or commenting on cross-project issues, tagging people, contacting
