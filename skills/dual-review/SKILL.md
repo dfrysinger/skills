@@ -1,6 +1,6 @@
 ---
 name: dual-review
-description: Run quick dual review before staging runs or deployment, and bounded review of non-trivial diffs or systemic and critical designs. Review current changed code and the proposed action with latest Claude Opus and latest full GPT. Allow early authorized local E2E runs; reserve deep code-review for production-review-ready PRs.
+description: Use when preparing staging runs or deployment, or reviewing non-trivial diffs or systemic and critical designs. Run quick dual review of current changed code and the proposed action with latest Claude Opus and latest full GPT. Allow early authorized local E2E runs; reserve deep code-review for production-review-ready PRs.
 ---
 
 # dual-review
