@@ -42,7 +42,9 @@ require 'Start an allowed real run early' "$skill"
 require 'Drop unsupported self-written gates' "$skill"
 require 'Use this for every work task' "$skill"
 require 'quick dual review' "$skill"
-require 'before a staging run' "$skill"
+require 'not test invocations' "$skill"
+require 'unchanged staging build need no new review' "$skill"
+reject 'before every staging run|before a staging run|before staging runs' "$skill"
 require 'first research how teammates' "$skill"
 require '^## Try to unblock the work before escalating' "$skill"
 require 'task-owned schedule' "$skill"
@@ -89,7 +91,8 @@ require 'failure' "$template"
 require 'ownership handoff' "$template"
 require 'material user direction' "$template"
 require 'Time passing alone never makes a challenge due' "$template"
-require 'staging runs, including tests and deployments' "$template"
+require 'unchanged staging build need no new review' "$template"
+reject 'staging runs, including tests and deployments' "$template"
 require 'at design' "$template"
 require 'first research how teammates' "$template"
 require 'every task-owned reminder' "$template"
@@ -128,8 +131,11 @@ printf '%s\n' "$hourly_prompt" | grep -q 'Keep going on the work already underwa
 printf '%s\n' "$hourly_prompt" | grep -q 'Use safe parallelism'
 printf '%s\n' "$hourly_prompt" | grep -q 'first research how teammates'
 printf '%s\n' "$hourly_prompt" | grep -q 'constraint-challenge'
-printf '%s\n' "$hourly_prompt" | grep -q 'staging runs need'
-printf '%s\n' "$four_hour_prompt" | grep -q 'quick dual review before staging runs'
+printf '%s\n' "$hourly_prompt" | grep -q 'unchanged staging build need no new review'
+printf '%s\n' "$four_hour_prompt" | grep -q 'unchanged staging build need no new review'
+require 'Review follows code changes, not test invocations' "$development_loop"
+require 'unchanged staging build' "$development_loop"
+reject 'Every staging run|before every staging run|even if.*nothing is deployed' "$development_loop"
 printf '%s\n' "$four_hour_prompt" | grep -q 'research how teammates'
 printf '%s\n' "$four_hour_prompt" | grep -q 'Keep user requests visible'
 printf '%s\n' "$hourly_prompt" | grep -q 'Keep user requests visible'

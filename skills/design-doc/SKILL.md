@@ -329,10 +329,9 @@ historical discussion out of the packet.
 design review, and `dual-review`'s verification criteria are met.
 
 Design review need not delay an authorized local E2E run of an executable
-slice. Every staging run, even without deployment, first needs quick
-`dual-review` of the current changed code and proposed action; reuse that
-review only while both are unchanged. Deployment also requires review.
-There is no small-fix staging-run bypass. Deep `code-review` belongs only at
+slice. Review changed code before deployment using `dual-review` and its
+narrow small-fix staging exception. Tests against an unchanged
+staging build do not need a new review. Deep `code-review` belongs only at
 the production-review-ready PR, with at most three rounds and an earlier stop
 when clean. None of these reviews supplies operation/revision authority or
 replaces final E2E acceptance.

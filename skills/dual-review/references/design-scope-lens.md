@@ -4,10 +4,9 @@ Use this lens only when the review subject is a design document or work order.
 It supplements the normal evidence, causality, reachability, and round rules.
 Use it for systemic and critical designs, or a bounded design whose review
 was explicitly requested. Authorized local end-to-end runs need not wait for
-review. Every staging run, even without deployment, first needs quick
-`dual-review` of the current changed code and proposed action; reuse the review
-while both are unchanged. Deployment also requires review, and small fixes do
-not bypass staging review.
+review. Review changed code before deployment using `dual-review` and its
+narrow small-fix staging exception. Tests against an unchanged
+staging build do not need a new review.
 
 Check that the design-finalization
 [`constraint-challenge`](../../constraint-challenge/SKILL.md) and any focused
@@ -30,8 +29,8 @@ Reviewers answer:
 
 1. Does the design reach a real end-to-end run of its first slice quickly,
    or does it put harnesses, proof machinery, calibration or unnecessary gates
-   in front of an authorized local run? Does it preserve quick review before
-   staging runs or deployment, authority for the exact operation and revision,
+   in front of an authorized run? Does it preserve applicable review before
+   deploying changed code, authority for the exact operation and revision,
    and final E2E acceptance? Does it distinguish top-level user direction from
    tactical approval and surface contradictory goals rather than choosing one
    silently?
@@ -74,7 +73,7 @@ completion path and proves one of:
   it claims;
 - the design delays an authorized local end-to-end run behind self-made proof,
   calibration, harness or unnecessary review gates, or bypasses required
-  review before a staging run or deployment;
+  review before deploying changed code;
 - the design treats an interpreted or tactical user approval as a durable
   top-level requirement, or silently resolves contradictory top-level goals;
 - substantial implementation or proof machinery has no reverse trace to a

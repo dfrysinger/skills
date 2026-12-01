@@ -1,6 +1,6 @@
 ---
 name: development-loop
-description: Build and ship a change with a proportionate durable design, early local end-to-end runs, targeted fixes, and quick dual review before staging runs or deployment. Use when fixing bugs, building features, refactoring, changing UI, apps, services, agent workflows, pipelines or SDKs, and before claiming readiness or landing.
+description: Build and ship a change with a proportionate durable design, early end-to-end runs, targeted fixes, and quick dual review before deploying changed code. Use when fixing bugs, building features, refactoring, changing UI, apps, services, agent workflows, pipelines or SDKs, and before claiming readiness or landing.
 ---
 
 # development-loop
@@ -11,7 +11,7 @@ The loop is short:
 2. Write or update a proportionate `design-doc`, then make the first slice.
 3. Run it end to end for real on an authorized local path as soon as possible.
 4. Fix what the real run shows and repeat until it does what the user asked.
-5. Complete quick `dual-review` before staging runs or deployment.
+5. Complete quick `dual-review` before deploying changed code.
 6. Finish acceptance, review the production-ready PR, then land.
 
 Real runs early and often are the whole method. Everything else in this
@@ -27,10 +27,10 @@ preference:
 - a small integrated canary on an already-authorized path,
 - one real case pushed through the existing runner, CLI, app or tools.
 
-Prefer a local run through the integrated path. Every staging run needs a quick
-`dual-review` of the current changed code and proposed action first, even if
-nothing is deployed. Reuse that review while the code and action are unchanged.
-Calling a staging run a canary or small fix does not exempt it.
+Prefer a local run through the integrated path when practical. Review changed
+code before deploying it to staging, using `dual-review`'s small-fix exception
+when applicable. Tests against an unchanged staging build
+do not need a new review. Review follows code changes, not test invocations.
 
 Use the real model, real service and real data path when the behavior depends
 on them. Do this before writing new harnesses, fixtures, mocks, unit tests,
@@ -75,7 +75,7 @@ requirements for starting a run. Run-count caps, calibration before a
 candidate, quarantines, "prove X before Y", "frozen candidate", "complete
 acceptance set" and similar self-made gates should be dropped when they delay
 an authorized local run. Preserve required design finalization, material-change
-challenges, pre-staging/pre-deployment review, and final acceptance. The user,
+challenges, applicable pre-deployment review, and final acceptance. The user,
 repository policy, and genuine safety, cost, credential or authority boundaries
 still govern every run. If one blocks a path, name it and run the closest real
 path that is allowed.
@@ -145,10 +145,11 @@ decision is pending; a changed trust boundary needs its own clearance.
 At task start, resumption, phase/candidate movement, failure, handoff, material
 direction or a wait, audit the critical path. Keep it quick:
 
-1. If no real end-to-end run has happened yet and an authorized local path is
-   possible, that run is the critical path. Do it next. If deployment is the
-   only real path, or the run uses staging, complete review and authority
-   prerequisites first.
+1. If no real end-to-end run has happened yet and an authorized path is
+   possible, that run is the critical path. Do it next. If the run requires
+   deploying changed code, complete applicable review and authority
+   prerequisites first. An unchanged staging build needs no fresh review
+   merely to run tests against it.
 2. Otherwise, the critical path is the first failure the latest real run
    showed. Fix it and run again.
 3. List other ready work. Do cheap items directly; delegate substantial
@@ -173,7 +174,7 @@ through the known route, and keep going on other work.
 - Don't write to production, touch real credentials, or act on real users'
   accounts beyond what the user authorized. Owned staging and test environments
   still require authority for the exact operation, revision and effects, plus
-  the applicable pre-staging/pre-deployment review.
+  the applicable pre-deployment review.
 - Login, MFA, JIT and account selection are a human handoff. Get the real
   sign-in page up and working, then ask the user to act, then check the
   result. Don't inspect cached credentials or switch accounts to get around
@@ -203,19 +204,19 @@ you haven't run it for real. A command that exited 0, an API that returned
 success, or a deploy that "completed" is not proof the effect happened;
 check the resulting state. Name anything still untested or unexplained.
 
-## Review before staging runs or deployment
+## Review changes before deployment
 
 When the real end-to-end run passes, run the repository's normal checks
 (lint, type check, existing tests, CI) and review the diff.
 Fix verified must-fix findings, rerun the real path if the fix touched
 runtime behavior, and move on.
 
-Complete quick `dual-review` of the current changed code and proposed action
-before every staging run, not only staging deployments, and before deployment
-to other environments. Reuse the result while the code and action are
-unchanged. A small fix is not a staging-run bypass. Reviews may run beside
-authorized local E2E tests; an in-flight review does not authorize staging or
-deployment. Review never supplies authority or replaces E2E acceptance.
+Complete quick `dual-review` before deploying changed code, including to
+staging, with that skill's narrow small-fix exception for staging.
+Reuse review for unchanged code; running tests or canaries against an
+unchanged staging build does not trigger a new review. A different
+operation still needs its own applicable authority, not automatically another
+code review. Review never supplies authority or replaces E2E acceptance.
 
 Use the deep `code-review` skill only when the PR is ready for production
 review, not as a local-test or staging gate. Run at most three rounds and stop

@@ -14,9 +14,10 @@ here keeps that loop alive across compactions.
 - **Start an allowed real run early.** If the existing target behavior can
   execute and has no real end-to-end run yet, run the smallest integrated
   case in this turn, before or alongside continuity setup. Background it when
-  long. New implementation still follows the design work order. Staging runs,
-  including tests and deployments, need a quick `dual-review` of the changed
-  code and proposed action first, plus applicable authorization.
+  long. New implementation still follows the design work order. Deploying
+  changed code needs quick `dual-review`, with its narrow small-fix staging
+  exception, plus applicable authorization. Tests against an unchanged
+  staging build do not need a new review.
 - **Name the next real run as the first milestone.** The charter and objective
   state the next real end-to-end run as an action ("run X through Y"), not as
   a list of preconditions.
@@ -30,11 +31,12 @@ here keeps that loop alive across compactions.
   Definition of Done's acceptance as completion criteria (rerun only what a
   change could affect), and never silently retry an action whose external
   side effect is ambiguous.
-- **Match review to the action.** Local end-to-end runs and already-reviewed,
+- **Match review to the change.** Local end-to-end runs and already-reviewed,
   authorized operations can continue alongside unrelated reviews. Complete
-  due design challenges before dependent implementation and quick dual review
-  before a staging run. Reuse that review while the code and action are
-  unchanged; changes affecting the reviewed behavior reopen it. Deep review
+  due design challenges before dependent implementation and applicable quick
+  dual review before deploying changed code. Review follows code changes,
+  not test invocations. Tests against an unchanged staging build do not
+  trigger another review. Deep review
   belongs at production-PR preparation, not
   every staging iteration. An unrelated review does not stop independent work.
 - **Reminders push real runs.** Each scheduled nudge checks that real runs
@@ -298,7 +300,8 @@ nudge keeps work moving without a mandatory audit or task switch. The audit:
   with a separate ownership boundary, or executes cheap direct work;
   for every scope left unowned, names its actual dependency. An active owner on one lane
   does not close the audit on other ready lanes. Reviews run alongside
-  permitted local work, but quick dual review precedes staging runs;
+  permitted work, but applicable quick dual review precedes deployment of
+  changed code, not tests against an unchanged staging build;
 - for every delegated agent, records scope, owned path, workspace or branch,
   expected result, and a routable address (`name@machine` for mailbox agents,
   exact agent ID for native subagents) in the baton. Preserve user-assigned
@@ -420,8 +423,9 @@ manage_schedule action=create interval=4h \
   the latest real end-to-end run and its result, owner routes or explicit
   blockers, and ALL independent ready scopes. If no real end-to-end run has
   happened since the last check and one is permitted, start it now. Keep
-  design and challenge requirements, quick dual review before staging runs,
-  and deployment authorization; drop only unsupported self-written gates.
+  design and challenge requirements, applicable quick dual review before
+  deploying changed code, and deployment authorization. Tests against an
+  unchanged staging build need no new review. Drop only unsupported self-written gates.
   For a new blocker, research how teammates solved it and use
   constraint-challenge to find an autonomous route before asking the user.
   Repair stale, missing, duplicated, or inconsistent state without disturbing a run in flight.
@@ -457,9 +461,9 @@ manage_schedule action=create interval=1h \
   prompt="Keep going on the work already underway. Check that real
   end-to-end runs are happening: if one finished, read its result, fix the
   first real failure, and start the next run; if none has run and one is
-  permitted, start it now. Local runs can precede review; staging runs need
-  quick dual review of the changed code and action first. Reuse a current
-  review while those remain unchanged. Use safe parallelism when independent work is ready or the current
+  permitted, start it now. Review changed code before deployment, not each
+  test run. Tests against an unchanged staging build need no new review.
+  Use safe parallelism when independent work is ready or the current
   action is waiting. This hourly nudge does not interrupt a coherent task or
   require a plan audit; the four-hour charter check owns that audit. If
   genuinely stuck on a concrete new blocker, first research how teammates

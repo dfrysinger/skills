@@ -58,8 +58,9 @@ Objective slots:
 - **`<OUTCOME>`** — the finished user-visible result.
 - **`<NEXT_REAL_RUN>`** — the next real end-to-end run, written as one action
   (e.g. "run the checkout E2E suite against staging"), not a list of
-  preconditions. Shared by objective and charter; it does not waive the quick
-  review required before a staging run.
+  preconditions. Shared by objective and charter; it does not waive applicable
+  review before deploying changed code. Testing an unchanged staging build
+  does not need another review.
 - **`<NON_GOALS>`** — explicit boundaries that prevent the run from expanding
   into adjacent cleanup or redesign.
 
@@ -76,9 +77,10 @@ can restore the process without copying each skill's rules.
 > Real end-to-end runs drive this work. Next real run: `<NEXT_REAL_RUN>`.
 > If it has not run and is permitted, start it early (in the background if long)
 > before or alongside continuity setup. Local runs can precede review;
-> staging runs, including tests and deployments, get a quick dual review of
-> the changed code and proposed action first. Reuse that review while both
-> remain unchanged. Keep deployment authorization and due design challenges.
+> changed code gets applicable quick dual review before deployment, including
+> to staging, with the narrow small-fix staging exception. Tests against an
+> unchanged staging build need no new review. Keep deployment authorization
+> and due design challenges.
 > When a run finishes, read its result, fix the
 > first real failure, and run again. Report each result honestly; a failed
 > result is never hidden or overwritten, and never a gate on the next run.
@@ -87,7 +89,7 @@ can restore the process without copying each skill's rules.
 > before Y", frozen-candidate or receipt ceremonies — do not carry forward
 > without independent support. Preserve user, repository, safety, cost,
 > credential and authority boundaries, design and challenge requirements,
-> and applicable review before staging runs or deployment. Deep review is
+> and applicable review before deploying changed code. Deep review is
 > reserved for production-PR preparation, with at most three rounds and an
 > earlier stop when clean.
 >
@@ -236,8 +238,8 @@ intervals, and statuses.
 > checkout scenarios work end to end.
 >
 > First milestone: run `npm run e2e:checkout` against staging. Start it now if
-> it has not run and the changed code and action have a current quick dual
-> review and applicable authorization.
+> it has not run and applicable authorization permits it. If deploying
+> changed code first, complete its applicable quick dual review.
 >
 > Follow the plan in order and keep its current baton accurate. Use the
 > charter's required process skills and push policy. Do not redesign unrelated
@@ -252,8 +254,9 @@ intervals, and statuses.
 > Keep building against the plan at `docs/checkout-refactor-plan.md` in your
 > worktree. Follow the required process skills below. Next real run: `npm run
 > e2e:checkout` against staging; start it now if it has not run, fix the first
-> real failure it shows, and run again, using quick dual review before a
-> staging run and reusing that review while code and action remain unchanged.
+> real failure it shows, and run again, using applicable quick dual review
+> before deploying changed code. Testing an unchanged staging build does
+> not need another review.
 > Research team precedent and use constraint-challenge when blocked. Keep the
 > plan up to date so future agents can pick it up. At run start, compaction or
 > resumption, candidate movement, every phase boundary, failure, ownership

@@ -1,6 +1,6 @@
 ---
 name: dual-review
-description: Use when preparing staging runs or deployment, or reviewing non-trivial diffs or systemic and critical designs. Run quick dual review of current changed code and the proposed action with latest Claude Opus and latest full GPT. Allow early authorized local E2E runs; reserve deep code-review for production-review-ready PRs.
+description: Use when preparing to deploy changed code, or reviewing non-trivial diffs or systemic and critical designs. Run quick dual review with latest Claude Opus and latest full GPT. Do not re-review unchanged code merely to run staging tests; reserve deep code-review for production-review-ready PRs.
 ---
 
 # dual-review
@@ -28,20 +28,21 @@ Review need not block an authorized local end-to-end run. Run it beside local
 tests and small integrated local canaries as soon as the changed path can
 execute, then feed real results into review.
 
-Before **every staging run**, including a run without deployment, complete a
-quick dual review of the current changed code and the exact proposed action.
-Also complete review before deployment to any other environment. Reuse an
-existing review while both code and action are unchanged. If either changes,
-review the affected delta and action before the next staging run or deployment.
-An in-flight review is not permission to proceed. Keep quick review focused on
-reachable defects and action risks; stop when clean rather than filling the
-round budget.
+Before deploying changed code, including to staging, complete a quick dual
+review of that change. Reuse review for unchanged code. Tests and canaries
+against an unchanged staging build do not need a new review.
+Review follows code changes, not test invocations. A change to the operation
+alone requires its applicable authority check, not automatically a code review.
+Keep quick review focused on reachable defects; stop when clean rather than
+filling the round budget.
 
-There is no small-fix staging-run bypass. Trivial changes may skip standalone
-diff review only when no staging run or deployment is pending. Neither review
-nor a prior authorized run grants authority for a different operation, revision,
-target or effect. Check that authority separately, and keep final E2E
-acceptance even when review is clean.
+A small, localized, low-risk staging fix may skip quick dual review; record
+why it qualifies and run the relevant end-to-end check. This exception does
+not cover changes to authentication, authorization, stored data, public
+contracts or infrastructure. It does not waive production review,
+authorization or final acceptance. Neither review nor a prior authorized run
+grants authority for a different operation, revision, target or effect.
+Check that authority separately.
 
 Use the deep `code-review` skill only at the production-review-ready PR, not as
 a local E2E or staging gate. It has at most three rounds, stops earlier when
@@ -103,7 +104,7 @@ Before dispatch, prepare a packet containing:
 - repository and base commit;
 - the complete review subject and its path;
 - current diff path and changed-file list;
-- for a staging run or deployment, the exact proposed action, revision,
+- for a deployment, the exact proposed action, revision,
   environment, target, effects and applicable authority;
 - the user-visible objective and acceptance criteria;
 - explicit non-goals;
@@ -125,10 +126,10 @@ subsystems without evidence that the changed path reaches them.
 If the human-written diff exceeds roughly 400 lines or mixes independent
 behaviors, split it into reviewable slices before dispatch where practical.
 
-For quick staging review, keep the same reviewer pair and finding rules, but
-focus on the changed code and the proposed run's reachable effects, targets
-and failure handling. Supply available local results; do not require results
-from the staging run that this review is meant to precede. A material unknown
+For quick staging-deployment review, keep the same reviewer pair and finding
+rules, but focus on the changed code and the proposed deployment's reachable
+effects, targets and failure handling. Supply available local results; do not
+require results from the deployment that this review is meant to precede. A material unknown
 may still block that action. Both reviewers must complete; quick means focused,
 not single-reviewer or unfinished.
 
@@ -138,8 +139,9 @@ Review systemic and critical design documents or work orders before
 implementation; a bounded design normally uses its focused
 `constraint-challenge` and author check unless review is explicitly requested.
 When a first slice can already execute locally under existing authority, run
-it and review in parallel. Staging runs and deployment still need their quick
-dual review first. Load and give both reviewers
+it and review in parallel. Deploying changed code still needs applicable
+quick dual review first; testing an unchanged staging build does not.
+Load and give both reviewers
 [`references/design-scope-lens.md`](./references/design-scope-lens.md).
 Include the finalization `constraint-challenge` result in the packet, along
 with any focused challenge of a material direction or plan change. Resolve
@@ -476,4 +478,5 @@ The normal dual-review protocol is complete when:
 normal reviewer family or a dual-review finding round. Use it at design
 finalization and on material direction or plan changes from blockers, new
 evidence or user steering, not only scope growth. Authorized local E2E runs
-need not wait for review; staging runs and deployment do.
+need not wait for review. Review changed code before deployment; do not
+re-review an unchanged staging build merely to run tests.

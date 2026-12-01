@@ -20,12 +20,10 @@ an unchanged action do not require a new challenge.
 Keep the existing method below, scaled to the decision. A small decision gets
 a focused answer, not a new proof framework. Challenge the proposed changed
 path while continuing independently authorized local runs on unchanged paths.
-Do not treat this as a blanket exemption for real runs: every staging run,
-including one without deployment, needs quick `dual-review` of the current
-changed code and proposed action first. Reuse that review only while code and
-action are unchanged; there is no small-fix staging-run bypass. Deployment
-also requires review. A challenge or review does not grant authority for an
-exact operation or revision and does not replace final E2E acceptance.
+Review changed code before deployment using `dual-review` and its narrow
+small-fix staging exception. Tests against an unchanged
+staging build need no new review. A challenge or review does not grant authority
+for an exact operation or revision and does not replace final E2E acceptance.
 
 ## Method
 

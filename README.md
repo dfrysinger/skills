@@ -80,7 +80,7 @@ The default path is:
 6. [`guardrails`](./skills/guardrails/SKILL.md) turns important architecture rules into deterministic checks.
 7. [`visual-proof`](./skills/visual-proof/SKILL.md) captures precise still-image evidence for behavior that must be seen.
 8. [`walkthrough-video`](./skills/walkthrough-video/SKILL.md) records and attaches the real journey for pull requests that add new UX.
-9. [`dual-review`](./skills/dual-review/SKILL.md) uses independent model families for a quick review before staging runs and before deployment. Local runs can happen first. Reuse a review while the code and proposed action remain unchanged. Deep [`code-review`](./skills/code-review/SKILL.md) belongs at production-PR preparation, with at most three rounds and an earlier stop when clean.
+9. [`dual-review`](./skills/dual-review/SKILL.md) uses independent model families for a quick review before deploying changed code, including to staging, with a narrow small-fix staging exception. Local runs can happen first. Testing an unchanged staging build does not require another review. Deep [`code-review`](./skills/code-review/SKILL.md) belongs at production-PR preparation, with at most three rounds and an earlier stop when clean.
 
 The process scales with risk. A bounded fix normally gets a short design, not
 an automatic exemption; genuinely trivial fixes can skip it.
