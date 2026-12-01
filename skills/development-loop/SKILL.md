@@ -43,11 +43,26 @@ baseline arm, a mock, or a path that skips the new code is not the end-to-end
 run. When the goal is a comparison, the first run includes the candidate and
 its reference side by side, even at small scale.
 
+When changing a consumer of saved results, include a representative pre-change
+result through its supported reuse/cache path and check the meanings it must
+retain. Keep that input before editing if needed; fresh output alone doesn't
+check compatibility.
+
+When changing a wait, guard or completion decision, distinguish pending,
+confirmed absence, success and terminal failure. Use current evidence; missing
+or stale observations are not success. Exercise the affected completion order
+through the real owning path so a new wait cannot hide an independent terminal
+result.
+
 Shrink the case count, not the integration path. An existing helper that
 bypasses the missing service, adapter or authorization boundary is not the
 first slice. If that connection is missing, make only that connection and run
 one case through it. Don't rerun an already-proven component while leaving
 the requested integration disconnected.
+
+If a build, wrapper or install can select different code, confirm what the real
+consumer assembled or loaded using an existing resolved path, version, load
+observation or distinguishing result.
 
 Put only prerequisites for that first observation ahead of it. Initial
 startup and required access may be necessary; restart testing, rollback
@@ -94,7 +109,9 @@ Write intermediate tests, harnesses, fixtures, probes or unit tests only to:
 
 - diagnose a specific failure that a real run showed, when the real run is
   too slow or too coarse to pinpoint it, or
-- leave a small durable regression test for a bug you fixed.
+- leave a small durable regression test for a bug you fixed, checking it
+  detects the original failure using retained input or pre-fix behavior when
+  practical.
 
 Reuse the project's existing test setup. Don't build a new framework, ledger
 or evidence format. A helper that prints PASS, a mocked success, or a call
@@ -115,7 +132,8 @@ broken." Don't weaken the success criterion to make a failure go away. If you
 can't find the cause, say so plainly and keep it labeled as a hypothesis. A
 `rubber-duck` pass can help with one stubborn hypothesis.
 
-For a UI bug, capture the failing screen with `visual-proof` before editing.
+For a UI bug, capture the failing screen with `visual-proof` before editing,
+under the screenshot scope in "Review changes before deployment" below.
 
 ## Size the change
 
@@ -267,12 +285,33 @@ For a CI failure, check whether it also fails on main before changing your
 code. Rerun a flaky job once; don't change the change just to get green.
 
 For UI changes, attach before/after screenshots with `visual-proof` and look
-at them. Use `walkthrough-video` only when the user asked for one.
+at them. For screenshot work, use its capture, loaded-candidate checks and
+inspection guidance only; its receipt and new-infrastructure requirements do
+not apply. If no existing supported route captures the needed state, name the
+visual acceptance left unverified. Screenshot capture does not itself trigger
+a movie; walkthrough timing belongs to the PR handoff below.
+
+## Prepare the PR handoff
+
+When cutting a production PR for a user-facing change, use `walkthrough-video`
+to attach a short video of the real changed journey, including fixes to
+existing behavior. Record it for the review-ready implementation, not as a
+prerequisite for early local runs or staging tests. An explicit user request
+can require a video earlier.
+
+For any architectural PR, include a simple, human-readable diagram in the PR
+body or a directly linked document. Show the affected components, their
+responsibilities and the main request or data flow with ordinary labels.
+Reuse the design's diagram where it fits; Mermaid or a simple text diagram is
+enough. Skip this only for a disposable staging PR explicitly not for merging;
+staging destination or draft status alone does not qualify.
 
 ## Land
 
 Land when the real run does what the user asked, normal checks pass, the
-review has no open must-fix, and the diff is scoped. Follow the repository's
+review has no open must-fix, the diff is scoped, and required PR-handoff videos
+and diagrams are attached. A missing required artifact stays outstanding; do
+not report the handoff complete or land without it. Follow the repository's
 commit, PR and merge rules. If the deliverable is a package or installed app,
 run the installed result once for real before calling it done.
 

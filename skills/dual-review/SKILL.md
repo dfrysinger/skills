@@ -50,6 +50,11 @@ clean, and must not be restarted just to exceed that ceiling for the same PR.
 Quick dual review is not a substitute for that production review, nor a reason
 to run it early.
 
+At PR preparation, also follow `development-loop`'s
+[PR handoff](../development-loop/SKILL.md#prepare-the-pr-handoff) for walkthroughs
+and architectural diagrams. Those artifacts belong to that handoff, not every
+local or unchanged staging test.
+
 Use a security specialist in addition to this skill when the user explicitly
 requests a security review.
 

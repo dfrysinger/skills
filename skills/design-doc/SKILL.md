@@ -234,6 +234,8 @@ Write or update a durable document containing:
 - realistic failure model — how this breaks in production, not in theory;
 - hard invariants and acceptance criteria;
 - migration and rollback when relevant;
+- required [PR handoff artifacts](../development-loop/SKILL.md#prepare-the-pr-handoff),
+  with production walkthroughs and architectural diagrams due at their PR stage;
 - deterministic check definitions (section 5);
 - a short **Definition of Done** under its own heading, covering exactly this
   change's scope.
