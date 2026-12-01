@@ -2,10 +2,18 @@
 
 Use this lens only when the review subject is a design document or work order.
 It supplements the normal evidence, causality, reachability, and round rules.
-Use it only for risky designs, and never in front of the first real
-end-to-end run once one is possible. When a
-[`constraint-challenge`](../../constraint-challenge/SKILL.md) record already
-exists, check that its verdict is reflected honestly; do not require one.
+Use it for systemic and critical designs, or a bounded design whose review
+was explicitly requested. Authorized local end-to-end runs need not wait for
+review. Every staging run, even without deployment, first needs quick
+`dual-review` of the current changed code and proposed action; reuse the review
+while both are unchanged. Deployment also requires review, and small fixes do
+not bypass staging review.
+
+Check that the design-finalization
+[`constraint-challenge`](../../constraint-challenge/SKILL.md) and any focused
+challenge after a material direction or plan change are current and their
+conclusions reflected honestly. Blockers, new evidence and user steering can
+trigger that challenge without expanding scope.
 
 Set `design_scope_lens.applicable` and `design_scope_lens.applied` to `true` in
 the review output. The short summary names the architecture and scope areas
@@ -21,8 +29,10 @@ acceptable by precise schemas and exhaustive tests.
 Reviewers answer:
 
 1. Does the design reach a real end-to-end run of its first slice quickly,
-   or does it put harnesses, proof machinery, calibration or review gates in
-   front of that run? Does it distinguish top-level user direction from
+   or does it put harnesses, proof machinery, calibration or unnecessary gates
+   in front of an authorized local run? Does it preserve quick review before
+   staging runs or deployment, authority for the exact operation and revision,
+   and final E2E acceptance? Does it distinguish top-level user direction from
    tactical approval and surface contradictory goals rather than choosing one
    silently?
 2. Does every component serve a supported caller and observable acceptance
@@ -62,8 +72,9 @@ completion path and proves one of:
 - the design requires a hypothetical caller to justify present complexity;
 - the stated security or durability posture lacks the enforcement or transport
   it claims;
-- the design delays the first real end-to-end run behind self-made proof,
-  calibration, harness or review gates;
+- the design delays an authorized local end-to-end run behind self-made proof,
+  calibration, harness or unnecessary review gates, or bypasses required
+  review before a staging run or deployment;
 - the design treats an interpreted or tactical user approval as a durable
   top-level requirement, or silently resolves contradictory top-level goals;
 - substantial implementation or proof machinery has no reverse trace to a

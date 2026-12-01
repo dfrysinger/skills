@@ -1,6 +1,6 @@
 ---
 name: dual-review
-description: Bound dual review by evidence, scope, material risk, and a fixed round budget. Runs latest Claude Opus and latest non-mini/non-codex GPT in parallel, with finding-level verification only for disputed blockers. Use when a non-trivial diff needs review before landing, run in parallel with real end-to-end runs and never in front of them; or, only for risky designs, to review a design once the first real run is possible.
+description: Run quick dual review before staging runs or deployment, and bounded review of non-trivial diffs or systemic and critical designs. Review current changed code and the proposed action with latest Claude Opus and latest full GPT. Allow early authorized local E2E runs; reserve deep code-review for production-review-ready PRs.
 ---
 
 # dual-review
@@ -24,15 +24,33 @@ This protocol follows four review principles:
 Use for a non-trivial diff involving multiple files, behavior changes, error
 paths, shared state, persistence, concurrency, security, or domain logic.
 
-Review never blocks the first real end-to-end run. Run reviews in parallel
-with real runs and finish them before landing. An in-flight review is not a
-reason to wait: keep running, fixing and re-running the real path while it
-completes, and feed new real-run results into the next round.
+Review need not block an authorized local end-to-end run. Run it beside local
+tests and small integrated local canaries as soon as the changed path can
+execute, then feed real results into review.
 
-Do not use for typo-only, formatting-only, generated-only, dependency-only, or
-other trivial changes already covered by a deterministic check. Use a security
-specialist in addition to this skill when the user explicitly requests a
-security review.
+Before **every staging run**, including a run without deployment, complete a
+quick dual review of the current changed code and the exact proposed action.
+Also complete review before deployment to any other environment. Reuse an
+existing review while both code and action are unchanged. If either changes,
+review the affected delta and action before the next staging run or deployment.
+An in-flight review is not permission to proceed. Keep quick review focused on
+reachable defects and action risks; stop when clean rather than filling the
+round budget.
+
+There is no small-fix staging-run bypass. Trivial changes may skip standalone
+diff review only when no staging run or deployment is pending. Neither review
+nor a prior authorized run grants authority for a different operation, revision,
+target or effect. Check that authority separately, and keep final E2E
+acceptance even when review is clean.
+
+Use the deep `code-review` skill only at the production-review-ready PR, not as
+a local E2E or staging gate. It has at most three rounds, stops earlier when
+clean, and must not be restarted just to exceed that ceiling for the same PR.
+Quick dual review is not a substitute for that production review, nor a reason
+to run it early.
+
+Use a security specialist in addition to this skill when the user explicitly
+requests a security review.
 
 ## Reviewer pair
 
@@ -62,6 +80,9 @@ session start and use its row.
 | Claude Code | `Agent` tool, model `opus`, background | `codex exec -m <model> --sandbox read-only`, or the `codex` plugin's `codex-companion.mjs task --model <model> --effort medium` |
 | Codex CLI | `claude -p --model <model>` | native subagent, `background` |
 
+The `code-review` agent transport is not invocation of the deep `code-review`
+skill. Quick staging review uses this bounded protocol, not the deep workflow.
+
 A host lacking a native agent type for the other family still satisfies the
 protocol through that family's own CLI, so a missing agent type is a dispatch
 detail rather than grounds to report the review as single-family.
@@ -82,6 +103,8 @@ Before dispatch, prepare a packet containing:
 - repository and base commit;
 - the complete review subject and its path;
 - current diff path and changed-file list;
+- for a staging run or deployment, the exact proposed action, revision,
+  environment, target, effects and applicable authority;
 - the user-visible objective and acceptance criteria;
 - explicit non-goals;
 - the governing skill or process contract when it supplies review or
@@ -102,15 +125,25 @@ subsystems without evidence that the changed path reaches them.
 If the human-written diff exceeds roughly 400 lines or mixes independent
 behaviors, split it into reviewable slices before dispatch where practical.
 
+For quick staging review, keep the same reviewer pair and finding rules, but
+focus on the changed code and the proposed run's reachable effects, targets
+and failure handling. Supply available local results; do not require results
+from the staging run that this review is meant to precede. A material unknown
+may still block that action. Both reviewers must complete; quick means focused,
+not single-reviewer or unfinished.
+
 ### Design review branch
 
-Review a design document or work order only for risky designs (auth,
-security, data integrity, public contracts, shared concurrency), and never
-in front of the first real run once one is possible: if the first slice can
-execute, run it and review in parallel. Load and give both reviewers
+Review systemic and critical design documents or work orders before
+implementation; a bounded design normally uses its focused
+`constraint-challenge` and author check unless review is explicitly requested.
+When a first slice can already execute locally under existing authority, run
+it and review in parallel. Staging runs and deployment still need their quick
+dual review first. Load and give both reviewers
 [`references/design-scope-lens.md`](./references/design-scope-lens.md).
-Include any existing `constraint-challenge` result in the packet; do not
-require one before reviewing.
+Include the finalization `constraint-challenge` result in the packet, along
+with any focused challenge of a material direction or plan change. Resolve
+load-bearing challenge findings before accepting the design review.
 
 Architecture and scope are reviewed before implementation detail. The lens is
 the single source of truth for supported-caller, inherited-constraint,
@@ -141,9 +174,9 @@ The prompt must enforce:
    source tokens from the cited range.
 6. **Static review.** Read, search, and reason from the candidate and supplied
    evidence. Reviewers never build, test, lint, install, format, generate,
-   launch, or mutate. Missing runtime evidence produces
-   `review_complete: false` plus the smallest requested check; it does not
-   authorize reviewer-side execution.
+   launch, or mutate. If missing runtime evidence prevents settling a material
+   claim, return `review_complete: false` plus the smallest requested check;
+   this does not authorize reviewer-side execution.
 7. **Round budget.**
    - discovery: at most 30 tool calls or 25 minutes;
    - fix-verification: at most 12 tool calls or 10 minutes;
@@ -346,8 +379,10 @@ round 3: resolution-only, if material findings remain
          -> stop
 ```
 
-Exit successfully as soon as there are no `must-fix` findings. Follow-ups may
-remain and should be reported as non-blocking.
+Exit successfully as soon as both reviewers are complete and no `must-fix` or
+unresolved potentially blocking `verify` finding remains. Follow-ups may
+remain and should be reported as non-blocking. The round budget is a ceiling,
+not a quota; a clean first round ends review.
 
 Round 3 ends broad reviewer discovery, not the responsibility to finish. At its
 end:
@@ -431,11 +466,14 @@ The normal dual-review protocol is complete when:
 1. both model families completed the required round;
 2. every kept finding has verified evidence and diff causality;
 3. no `must-fix` finding remains;
+   no potentially blocking `verify` finding is unresolved;
 4. any verifier was finding-scoped and introduced no new issue;
 5. the review and autonomous closure budgets were respected.
 6. for a design review, both reviewers applied the architecture and scope lens
    and their output records `design_scope_lens.applied: true`.
 
 `constraint-challenge` completes independently; it does not require either
-normal reviewer family or a dual-review finding round, and neither blocks a
-real end-to-end run.
+normal reviewer family or a dual-review finding round. Use it at design
+finalization and on material direction or plan changes from blockers, new
+evidence or user steering, not only scope growth. Authorized local E2E runs
+need not wait for review; staging runs and deployment do.

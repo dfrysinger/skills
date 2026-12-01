@@ -1,6 +1,6 @@
 ---
 name: design-doc
-description: Write and review the durable work order for a systemic or critical change before code exists. Use when asked for a design or architecture document for work that alters shared state, persistence, a public contract, cross-component architecture, security, or a fail-closed boundary, or when `development-loop` triages work as more than bounded. Send bounded fixes and small features to `development-loop`.
+description: Write a proportionate durable design before implementation for almost every change, including bounded fixes and small features. Always use when a design or architecture document is requested. Only genuinely trivial fixes may skip a document unless one was requested.
 ---
 
 # design-doc
@@ -23,20 +23,52 @@ structure, not a reason to make the prose formal. Keep exact technical
 requirements, identifiers and machine-readable fields; explain what the
 engineer must build and how someone can check it.
 
+## Choose the document size
+
+Bounded work reuses established architecture without changing the systemic or
+critical boundaries defined below. Write a short durable design beside the
+work, often a few paragraphs:
+
+- the user outcome and observable success condition;
+- the existing owner and integration path to extend;
+- the bounded lane, proposed change, scope and non-goals;
+- material constraints, risks and failure behavior;
+- the smallest real end-to-end check and a clear Definition of Done.
+
+Use the user's current direction and repository evidence. Ask only for a
+missing decision that changes the design; do not require a new interview when
+the need and boundaries are already clear. Run `constraint-challenge` at
+finalization, keeping its reasoning focused on the material choices. Resolve
+its findings, check that a future implementer can follow the document, and
+hand it to `development-loop` when implementation is already requested.
+The fuller packet and review steps below are for systemic or critical work,
+not extra paperwork for a bounded change.
+
+Only a genuinely trivial fix with no design decision may omit a document;
+state why. An explicit request always gets a document, including trivial work.
+Keep an existing design current rather than creating duplicate work orders.
+
+**Complete when** the bounded design is durable, its finalization challenge
+is resolved, and its acceptance check names the actual user-visible path.
+
 ## 0. Align with the user
 
-Invoke `/dfrysinger-skills:grill-me` before fixing scope. Interview the user one
+For systemic or critical work, use `/dfrysinger-skills:grill-me` when material
+decisions remain before fixing scope. Interview the user one
 question at a time, give a recommended answer with each question, and explore
 the codebase instead of asking anything the repository can answer. Walk the
 decision tree until the end user's job, success condition, boundaries, and
-load-bearing assumptions are mutually understood.
+load-bearing assumptions are mutually understood. Reuse explicit current user
+direction and prior decisions instead of interviewing for answers already given.
 
 Persist the resulting decisions as exact user quotes with enough context to
 classify their authority in a durable pre-proposal evidence packet. Record the
-decision-record path returned by `grill-me`, give the packet a revision
+decision-record path returned by `grill-me` when used, give the packet a revision
 identifier, and pass both to each challenge phase. A prior interview may be
 reused only when its objective, users, constraints, and non-goals still match
-this work. A material scope change returns here before the document is revised.
+this work. A material direction or plan change returns here to reconcile the
+affected decisions before the document is revised; new user steering need not
+be asked again.
 
 **Complete when** the user need, observable success condition, boundaries, and
 unresolved decisions are explicit, no answer obtainable from the codebase
@@ -57,7 +89,9 @@ hypothetical future caller belongs in the non-goals, not the design.
 **Complete when** the objective is one sentence and at least one non-goal names
 something a reasonable person would otherwise have assumed was in scope.
 
-## 2. Classify: systemic or critical
+## 2. Classify: bounded, systemic or critical
+
+**Bounded** means the short-design path above applies.
 
 **Systemic** — the change intentionally alters shared state or concurrency,
 persistence or version authority, a public API, schema, migration, or protocol,
@@ -98,42 +132,29 @@ that choice only when an explicit enterprise policy, external obligation, or
 higher authority requires it; a recommended default or preferred approval
 path is not enough.
 
-Work that turns out to be bounded — localized, reusing established architecture,
-touching none of the boundaries above — does not need this document. Say so and
-send it to `development-loop`, even when the document was what you were asked
-for.
+Work that turns out to be bounded keeps its short design and returns to
+`development-loop`. Do not reject an explicitly requested document because
+the change is small.
 
 Record the lane in the document. `development-loop` reads it back to size its
 later gates, so a lane left unstated silently downgrades review, specialist
 coverage, and the final end-to-end run.
 
-### Arm continuity for a long systemic or critical design
+### Keep design work moving
 
-After recording a systemic or critical lane, decide whether challenge, review,
-or iteration is likely to outlast the current attended turn. When it is, invoke
-`unattended-run`'s design-incubation mode before launching the first
-asynchronous owner. That mode uses the existing native objective handoff and
-one short recovery reminder; it does not start implementation or the normal
-hourly/four-hour unattended pair.
+Use `unattended-run` by default at task start and reuse compatible continuity.
+It owns the handoff and any reminders; this skill adds no separate timer.
+Treat completed challenge or review output as a continuation event, not a
+reason to wait for another user message. Persist a genuine missing user
+decision and its effect on the next action.
 
-Reconcile the objective and reminder independently. Reuse compatible state.
-Leave unrelated objective or schedule state untouched. Persist the current
-design status and cycle in the work order, and treat completed challenge or
-review output as an immediate continuation event rather than waiting for
-another user message.
-
-When only a genuine user decision remains, persist that question and suspend
-both continuation mechanisms through the incubation contract. After the user
-responds, reactivate the design with a new cycle identity. On approval, persist
-the applicable terminal or handoff state and return the work order to
-`development-loop`; it owns attended versus unattended implementation.
-
-Skip incubation when the design is expected to finish in the current attended
-turn or compatible continuity already covers it.
+At meaningful task, phase or user-directed transitions, preserve the current
+design, decisions and next action, then use `self-compact`. Do not compact
+again merely because a session resumed.
 
 **Complete when** the document names one lane; for critical, a rollback path
 and the evidence that proves the boundary fails closed; and any long systemic
-or critical design has continuity armed before its first asynchronous wait.
+or critical design is covered by the task's continuity contract.
 
 ## 3. Record constraint provenance and prepare the challenge packet
 
@@ -163,6 +184,11 @@ mainly preserves an implementation default, repeated fixes merely move failure
 to the next internal boundary, or a proven predecessor now satisfies the
 supported caller with less machinery.
 
+Also revisit the affected design decisions whenever a blocker, new evidence
+or user steering materially changes direction or the plan, including narrowing
+or replacing it. Run `constraint-challenge` on that change before following
+the revised approach. Routine fixes within the same plan do not restart design.
+
 The reframe record answers:
 
 1. What user-visible outcome is blocked?
@@ -171,19 +197,20 @@ The reframe record answers:
 4. What is the simplest design without that constraint?
 5. Which option has fewer trusted components and maintenance surfaces?
 
-The answer replaces further implementation until the work order and its review
-reflect the new architecture.
+The answer replaces further implementation of the affected direction until
+the work order and its review reflect the new architecture. Unchanged,
+independently authorized local E2E runs may continue.
 
 Keep one durable reframe status in the work order:
 
 - `CLEAR` means no recorded revisit condition is currently met; state the
   evidence used to reach that conclusion.
-- `OPEN` means implementation is stopped; record the triggering evidence and
-  answer all five reframe questions above.
+- `OPEN` means implementation of the affected direction is stopped; record the
+  triggering evidence and answer all five reframe questions above.
 
-Implementation starts or resumes only from `CLEAR`. Closing an `OPEN` record
-requires the revised work order and its design review evidence, not merely an
-author statement that the concern is resolved.
+Implementation of the affected direction starts or resumes only from `CLEAR`.
+Closing an `OPEN` record requires the revised work order and its design review
+evidence, not merely an author statement that the concern is resolved.
 
 **Complete when** every architecture-shaping constraint has provenance and a
 revisit condition, every hard numeric limit has external or measured
@@ -265,6 +292,11 @@ the new exact revision until the current gate permits design review. An
 decision, creates a new evidence-packet revision, and reruns both passes before
 normal design review.
 
+Repeat a focused challenge when a material direction or plan change follows
+from a blocker, new evidence or user steering, not only when scope expands.
+Reuse unchanged evidence and conclusions. The challenge cannot grant authority
+for an exact operation or revision.
+
 Run `dual-review`'s normal bounded loop over the complete design document and
 its check contract. Tell both reviewers this is a design review so
 `dual-review` applies its disclosed architecture and scope lens before
@@ -292,6 +324,15 @@ historical discussion out of the packet.
 
 **Complete when** the independent challenge is current, its gate permits this
 design review, and `dual-review`'s verification criteria are met.
+
+Design review need not delay an authorized local E2E run of an executable
+slice. Every staging run, even without deployment, first needs quick
+`dual-review` of the current changed code and proposed action; reuse that
+review only while both are unchanged. Deployment also requires review.
+There is no small-fix staging-run bypass. Deep `code-review` belongs only at
+the production-review-ready PR, with at most three rounds and an earlier stop
+when clean. None of these reviews supplies operation/revision authority or
+replaces final E2E acceptance.
 
 ## 7. Stop
 
@@ -347,16 +388,18 @@ invoked if an instruction to continue already exists.
 
 ## Verification
 
-The document is done when:
+For bounded work, use the short-design completion criterion above. A systemic
+or critical document is done when:
 
 1. the objective is one sentence and the non-goals are explicit;
 2. the user need, observable success condition, boundaries, and material
-   decisions were established through a current `grill-me` interview;
+   decisions are explicit from current user direction or a relevant
+   `grill-me` interview where needed;
 3. it names one lane, with rollback and fail-closed evidence when critical;
 4. every architecture-shaping constraint has provenance and a revisit
    condition;
-5. the durable reframe status is checkable, and implementation proceeds only
-   while it is `CLEAR`;
+5. the durable reframe status is checkable, and implementation of the affected
+   direction proceeds only while it is `CLEAR`;
 6. the reuse contract explains why anything new exists;
 7. acceptance criteria are observable;
 8. every acceptance criterion has a check that would fail if violated;

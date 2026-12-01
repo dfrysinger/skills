@@ -1,18 +1,18 @@
 ---
 name: development-loop
-description: Build and ship one non-trivial code change by running it end to end for real as early as possible, fixing what the real run shows, and repeating until it works, then reviewing and landing. Use when fixing bugs, building features, refactoring, changing UI, or changing apps, services, agent workflows, pipelines or SDKs, and before claiming work is ready, opening a PR or landing. For risky architecture, security, auth or data changes, write a `design-doc` first.
+description: Build and ship a change with a proportionate durable design, early local end-to-end runs, targeted fixes, and quick dual review before staging runs or deployment. Use when fixing bugs, building features, refactoring, changing UI, apps, services, agent workflows, pipelines or SDKs, and before claiming readiness or landing.
 ---
 
 # development-loop
 
 The loop is short:
 
-1. Understand the goal.
-2. Make the change.
-3. Run it end to end for real.
-4. Fix what the real run shows.
-5. Repeat 3–4 until the real run does what the user asked.
-6. Review once, then land.
+1. Start `unattended-run` by default and understand the goal.
+2. Write or update a proportionate `design-doc`, then make the first slice.
+3. Run it end to end for real on an authorized local path as soon as possible.
+4. Fix what the real run shows and repeat until it does what the user asked.
+5. Complete quick `dual-review` before staging runs or deployment.
+6. Finish acceptance, review the production-ready PR, then land.
 
 Real runs early and often are the whole method. Everything else in this
 skill supports that loop or keeps it safe.
@@ -24,13 +24,19 @@ cheapest real run through the whole user-visible path. In order of
 preference:
 
 - the project's existing end-to-end test,
-- a staging deploy or canary,
+- a small integrated canary on an already-authorized path,
 - one real case pushed through the existing runner, CLI, app or tools.
+
+Prefer a local run through the integrated path. Every staging run needs a quick
+`dual-review` of the current changed code and proposed action first, even if
+nothing is deployed. Reuse that review while the code and action are unchanged.
+Calling a staging run a canary or small fix does not exempt it.
 
 Use the real model, real service and real data path when the behavior depends
 on them. Do this before writing new harnesses, fixtures, mocks, unit tests,
-receipt formats, validators, calibration rounds, readiness checks,
-challenges or reviews.
+receipt formats, validators, calibration rounds or extra readiness checks.
+Do the proportionate design and its finalization challenge, but do not wait
+for review to finish before an otherwise authorized local run.
 
 The run must exercise the changed behavior. A run of only the control or
 baseline arm, a mock, or a path that skips the new code is not the end-to-end
@@ -68,9 +74,11 @@ Rules you wrote yourself in a plan, charter, brief or schedule are not
 requirements for starting a run. Run-count caps, calibration before a
 candidate, quarantines, "prove X before Y", "frozen candidate", "complete
 acceptance set" and similar self-made gates should be dropped when they delay
-a real run. Only the user, the repository's own policy, or a genuine safety,
-cost, credential or authority boundary can block a run. If one does, name it,
-and run the closest real path that is allowed.
+an authorized local run. Preserve required design finalization, material-change
+challenges, pre-staging/pre-deployment review, and final acceptance. The user,
+repository policy, and genuine safety, cost, credential or authority boundaries
+still govern every run. If one blocks a path, name it and run the closest real
+path that is allowed.
 
 Running early doesn't lower the bar for finishing. The user's Definition of
 Done still decides when the work is complete; check it proportionately,
@@ -111,30 +119,36 @@ For a UI bug, capture the failing screen with `visual-proof` before editing.
 
 ## Size the change
 
-Most changes are bounded: they reuse the existing architecture and have an
-obvious real-world check. Just build them.
+Use `design-doc` for almost every change. Bounded work gets a short durable
+design covering the outcome, existing path to extend, scope, risks and real
+acceptance check. Only genuinely trivial fixes, such as a typo or mechanical
+correction with no design decision, may skip it; record why. Always honor an
+explicit request for a design document.
 
-Use `design-doc` first when the change touches authentication or
-authorization, public contracts, schema, migrations or stored data, shared
-concurrency, security or privacy boundaries, or production infrastructure,
-or when it adds a new subsystem. Keep the design short and get to a real run
+Use the fuller design for authentication or authorization, public contracts,
+schema, migrations or stored data, shared concurrency, security or privacy
+boundaries, production infrastructure, or a new subsystem. Get to a real run
 as soon as the first slice can execute.
 
 Read the nearest sibling code before adding a handler, model or test, and
 match its patterns. Keep unrelated refactors out of the diff.
 
-Use `constraint-challenge` only when the work is about to materially expand
-scope, authority or architecture beyond what the user asked for. It is never
-a precondition for running a test, deploying to staging, or trying the real
-path.
+Use `constraint-challenge` at design finalization and before following a
+material change in direction or plan, whether it expands, narrows or replaces
+the approach. Blockers, new evidence and user steering can all trigger it.
+Update the design and challenge the changed decision, not the whole task
+after every failed test. Continue unchanged, authorized local runs while that
+decision is pending; a changed trust boundary needs its own clearance.
 
 ## Critical-path audit
 
 At task start, resumption, phase/candidate movement, failure, handoff, material
 direction or a wait, audit the critical path. Keep it quick:
 
-1. If no real end-to-end run has happened yet and one is possible, that run
-   is the critical path. Do it next.
+1. If no real end-to-end run has happened yet and an authorized local path is
+   possible, that run is the critical path. Do it next. If deployment is the
+   only real path, or the run uses staging, complete review and authority
+   prerequisites first.
 2. Otherwise, the critical path is the first failure the latest real run
    showed. Fix it and run again.
 3. List other ready work. Do cheap items directly; delegate substantial
@@ -157,8 +171,9 @@ through the known route, and keep going on other work.
 ## Safety and authority
 
 - Don't write to production, touch real credentials, or act on real users'
-  accounts beyond what the user authorized. Staging and test environments
-  you own are fair game.
+  accounts beyond what the user authorized. Owned staging and test environments
+  still require authority for the exact operation, revision and effects, plus
+  the applicable pre-staging/pre-deployment review.
 - Login, MFA, JIT and account selection are a human handoff. Get the real
   sign-in page up and working, then ask the user to act, then check the
   result. Don't inspect cached credentials or switch accounts to get around
@@ -179,18 +194,33 @@ and no supported local alternative remains.
 
 ## Report honestly
 
+Use `explain` each user turn to describe meaningful system context learned or
+implemented: what owns the behavior, what changed, and any known limits.
+Scale the explanation to what changed; do not repeat an unchanged report.
+
 Say what you actually ran and what it showed. Don't claim something works if
 you haven't run it for real. A command that exited 0, an API that returned
 success, or a deploy that "completed" is not proof the effect happened;
 check the resulting state. Name anything still untested or unexplained.
 
-## Review once
+## Review before staging runs or deployment
 
 When the real end-to-end run passes, run the repository's normal checks
-(lint, type check, existing tests, CI) and do one review pass of the diff.
+(lint, type check, existing tests, CI) and review the diff.
 Fix verified must-fix findings, rerun the real path if the fix touched
-runtime behavior, and move on. Use `dual-review` only for risky changes:
-security, auth, data integrity, shared concurrency or public contracts.
+runtime behavior, and move on.
+
+Complete quick `dual-review` of the current changed code and proposed action
+before every staging run, not only staging deployments, and before deployment
+to other environments. Reuse the result while the code and action are
+unchanged. A small fix is not a staging-run bypass. Reviews may run beside
+authorized local E2E tests; an in-flight review does not authorize staging or
+deployment. Review never supplies authority or replaces E2E acceptance.
+
+Use the deep `code-review` skill only when the PR is ready for production
+review, not as a local-test or staging gate. Run at most three rounds and stop
+earlier when clean. Three is a ceiling, not a quota; do not reset it merely
+to continue reviewing the same PR.
 
 For a CI failure, check whether it also fails on main before changing your
 code. Rerun a flaky job once; don't change the change just to get green.
@@ -210,16 +240,19 @@ loop.
 
 ## Long or unattended work
 
-For long or unattended work, `unattended-run` owns the initial handoff, one
-four-hour liveness backstop and its schedule registry. Event-driven
-critical-path audits and material challenges remain immediate, not timer
-jobs. Each liveness tick checks that real runs are still happening; it does
-not schedule new proving work.
+At task start, use `unattended-run` by default; it owns continuity and any
+liveness schedule. Reuse compatible state rather than rearming on every
+resumption. Event-driven critical-path audits and material challenges remain
+immediate, not timer jobs. Each liveness tick checks that real runs are still
+happening; it does not schedule new proving work.
+
+Use `self-compact` at meaningful task, phase or user-directed transitions,
+after preserving the next action. A resumption is not itself a reason to
+compact again; avoid compaction/resumption loops.
 
 Before a reset or compaction, save a short baton: goal, what the last real
 run showed, the next real run to do, open failures, branch, owners, and any
-user decisions in their exact words. Use `self-compact` only when the user's
-instructions allow it.
+user decisions in their exact words.
 
 Stop expanding scope when work starts adding subsystems the user didn't ask
 for, repeating the same internal fix without a better real run, or reviewing
