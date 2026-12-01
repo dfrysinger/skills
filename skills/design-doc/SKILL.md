@@ -23,6 +23,9 @@ structure, not a reason to make the prose formal. Keep exact technical
 requirements, identifiers and machine-readable fields; explain what the
 engineer must build and how someone can check it.
 
+Use `unattended-run` by default at task start and reuse compatible continuity.
+It owns the handoff and any reminders; this skill adds no separate timer.
+
 ## Choose the document size
 
 Bounded work reuses established architecture without changing the systemic or
@@ -50,6 +53,8 @@ Keep an existing design current rather than creating duplicate work orders.
 
 **Complete when** the bounded design is durable, its finalization challenge
 is resolved, and its acceptance check names the actual user-visible path.
+If this completes a standalone design-only task, finish `unattended-run`'s
+existing terminal cleanup before returning.
 
 ## 0. Align with the user
 
@@ -142,8 +147,6 @@ coverage, and the final end-to-end run.
 
 ### Keep design work moving
 
-Use `unattended-run` by default at task start and reuse compatible continuity.
-It owns the handoff and any reminders; this skill adds no separate timer.
 Treat completed challenge or review output as a continuation event, not a
 reason to wait for another user message. Persist a genuine missing user
 decision and its effect on the next action.
