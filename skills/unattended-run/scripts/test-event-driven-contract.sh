@@ -38,8 +38,21 @@ require 'progress.*1h' "$skill"
 require 'both returned IDs' "$skill"
 require 'confirmed four-hour check live as the recovery path' "$skill"
 require 'mark progress pending' "$skill"
-require 'preserve each launched model attempt' "$skill"
-require 'pre-registered repetitions' "$skill"
+require 'Start an allowed real run early' "$skill"
+require 'Drop unsupported self-written gates' "$skill"
+require 'Use this for every work task' "$skill"
+require 'quick dual review' "$skill"
+require 'not test invocations' "$skill"
+require 'unchanged staging build need no new review' "$skill"
+reject 'before every staging run|before a staging run|before staging runs' "$skill"
+require 'first research how teammates' "$skill"
+require '^## Try to unblock the work before escalating' "$skill"
+require 'task-owned schedule' "$skill"
+require 'List all active schedules' "$skill"
+require 'autopilot may remain selected' "$skill"
+require 'Do not enqueue.*/autopilot off' "$skill"
+reject 'never in front' "$skill"
+reject 'do not turn it.*off as cleanup' "$skill"
 require 'rubber-duck pass' "$skill"
 require 'Record each real stall' "$skill"
 require 'even when' "$skill"
@@ -53,7 +66,6 @@ require 'Existing event triggers remain' "$skill"
 require 'throughout rollback' "$skill"
 require 'legacy charter re-brief/challenge' "$skill"
 require 'Re-list and require exactly one matching schedule' "$skill"
-require 'reframe trigger' "$skill"
 require '^## Keep user requests visible' "$skill"
 require 'After every scheduled prompt' "$skill"
 require 'Action needed from you:' "$skill"
@@ -79,10 +91,16 @@ require 'failure' "$template"
 require 'ownership handoff' "$template"
 require 'material user direction' "$template"
 require 'Time passing alone never makes a challenge due' "$template"
-require 'reframe trigger' "$template"
-require 'four-hour liveness backstop.*schedule registry' "$development_loop"
+require 'unchanged staging build need no new review' "$template"
+reject 'staging runs, including tests and deployments' "$template"
+require 'at design' "$template"
+require 'first research how teammates' "$template"
+require 'every task-owned reminder' "$template"
+reject 'never in front' "$template"
+require 'unattended-run.*default' "$development_loop"
+require 'liveness schedule' "$development_loop"
 require 'Event-driven' "$development_loop"
-require 'material challenges remain immediate' "$development_loop"
+require 'material challenges remain' "$development_loop"
 require 'At task start, resumption, phase/candidate movement, failure, handoff, material' "$development_loop"
 require 'direction or a wait, audit the critical path' "$development_loop"
 
@@ -111,7 +129,14 @@ printf '%s\n' "$four_hour_prompt" | grep -q 'reconcile BOTH charter registry ent
 printf '%s\n' "$four_hour_prompt" | grep -q 'ALL independent ready'
 printf '%s\n' "$hourly_prompt" | grep -q 'Keep going on the work already underway'
 printf '%s\n' "$hourly_prompt" | grep -q 'Use safe parallelism'
-printf '%s\n' "$hourly_prompt" | grep -q 'one bounded rubber-duck pass'
+printf '%s\n' "$hourly_prompt" | grep -q 'first research how teammates'
+printf '%s\n' "$hourly_prompt" | grep -q 'constraint-challenge'
+printf '%s\n' "$hourly_prompt" | grep -q 'unchanged staging build need no new review'
+printf '%s\n' "$four_hour_prompt" | grep -q 'unchanged staging build need no new review'
+require 'Review follows code changes, not test invocations' "$development_loop"
+require 'unchanged staging build' "$development_loop"
+reject 'Every staging run|before every staging run|even if.*nothing is deployed' "$development_loop"
+printf '%s\n' "$four_hour_prompt" | grep -q 'research how teammates'
 printf '%s\n' "$four_hour_prompt" | grep -q 'Keep user requests visible'
 printf '%s\n' "$hourly_prompt" | grep -q 'Keep user requests visible'
 if printf '%s\n' "$hourly_prompt" | grep -Eq 'reading <charter-path>|current plan baton|Run development-loop.*audit|Reconcile each active owner|Complete this audit before'; then

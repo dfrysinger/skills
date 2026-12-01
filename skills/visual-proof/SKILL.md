@@ -1,6 +1,6 @@
 ---
 name: visual-proof
-description: Capture and inspect visual evidence for a current running UI candidate, rejecting blank, stale, unopened, or unfalsifiable screenshots. Use for every user-visible UI fix or feature before review, PR creation, landing, or a success claim; also use when a change note claims a screenshot or another skill needs runtime proof a human can see. Fixes may use paired screenshots, while a new user-facing UX also invokes walkthrough-video for its PR movie. This skill supplies the visual section of development-loop's machine-validated live-proof receipt; it does not replace full interaction proof.
+description: Capture and inspect visual evidence for a current running UI candidate, rejecting blank, stale, unopened, or unfalsifiable screenshots. Use when fixing or building visible UI, before claiming visual acceptance, or when another skill needs a capture. Follow the calling workflow's evidence scope and PR-handoff timing; screenshots do not replace full interaction proof.
 ---
 
 # visual-proof
@@ -9,14 +9,13 @@ Seeing the software work is a separate claim from the tests passing, and a
 screenshot has to earn it. A file that was written is not a capture, and a
 capture is not proof until you have looked at it and said what it shows.
 
-## 0. Produce receipt evidence, not a verdict
+## 0. Follow the caller's evidence scope
 
-For runtime work, `development-loop` owns the completion gate and
-[`references/live-proof-receipt.md`](../development-loop/references/live-proof-receipt.md)
-owns its structured receipt. This skill fills the receipt's `visual` section.
-It cannot set the whole receipt to `PASS` by itself: the flow owner must still
-record the trigger, every meaningful interaction checkpoint, the terminal
-state, forbidden outcomes, and running-candidate identity.
+The calling workflow owns completion and decides whether a structured receipt
+is needed. For capture-and-inspection work, return the requested evidence in
+the existing record; receipt-specific instructions below do not require a new
+format or validator. Follow the caller's limits on adding capture machinery.
+If it requires a structured visual section, fill its existing format.
 
 For every capture, return:
 
@@ -26,12 +25,14 @@ For every capture, return:
 - its actual width and height;
 - a passed pixel-spread check.
 
-Keep `visual.required: true` until all affected states have that evidence. A
+When a receipt is required, keep `visual.required: true` until all affected
+states have that evidence. A
 final screenshot cannot stand in for button clicks, submissions, redirects,
 agent tool calls, persistence, or reload behavior that happened before it.
 
-Complete when the visual entries are ready for the shared validator, not when
-the image file merely exists.
+Complete when the requested captures have been inspected and recorded, with
+any required receipt ready for its existing validator, not when files merely
+exist.
 
 ## 1. Answer it without pixels first
 
@@ -103,12 +104,17 @@ time, so an empty capture is a timing question before it is a crash.
 There are hosts with no browser, no display, and no supported capture route.
 Say that visual proof is unavailable, keep the deterministic runtime result,
 and leave any acceptance criterion that requires a visual check unmet rather
-than claiming it. Reach this only after step 3a.
+than claiming it. Attempt step 3a only when building that route is already in
+the caller's current work order.
 
 Complete when every visual state the change affects has a capture, or the
 missing capability is named.
 
 ## 3a. When no route reaches it, instrument the app
+
+Enter this section only when the caller's current work order includes
+building the missing capture route. Otherwise return the missing capability
+and unmet visual acceptance without adding infrastructure.
 
 The tools above are where previous sessions stopped, not a boundary. An agent
 that cannot reach what the user sees cannot validate its own work, so a
@@ -153,13 +159,13 @@ overdue badge", not "the UI looks correct". A description nothing could
 falsify is not evidence.
 
 Record the path, opened state, actual dimensions, pixel-spread result, and
-claim in the shared live-proof receipt. The receipt validator independently
-decodes PNG captures and rejects missing, dimensionally inconsistent, or
-single-color images.
+claim in the caller's existing record. When the caller requires a structured
+receipt, use its existing validator to reject missing, dimensionally
+inconsistent or single-color images.
 
 Complete when the image has been viewed, its dimensions and pixel spread pass,
-the written claim matches what you saw, and the structured capture entry is
-ready for validation.
+the written claim matches what you saw, and any caller-required structured
+capture entry is ready for validation.
 
 ## 5. Pair the after against a baseline
 
@@ -171,17 +177,18 @@ worktree, or stash the fix, capture, reapply, and recheck the intended diff.
 
 **New behavior** has no before. Pair the after against the approved
 `prototype` sketch or the acceptance criteria, and name which one in the
-durable record. When it adds or materially expands a user-facing visual
-journey, invoke `walkthrough-video` after the still-image claims pass. Its
-candidate-bound movie is required in the pull request; these captures remain
-the precise evidence for layout, contrast, and individual states.
+durable record. Follow `development-loop`'s
+[PR handoff](../development-loop/SKILL.md#prepare-the-pr-handoff) for walkthrough
+requirements and timing, including user-facing fixes. The screenshots remain
+the precise evidence for layout, contrast, and individual states; they do not
+make recording a movie an early-run prerequisite.
 
 A lone after labelled `no baseline` is a report, not a pair, and does not
 satisfy an acceptance criterion that calls for a visual regression check.
 
 Complete when the after has its named counterpart and the only difference
-between them is the behavior you changed, and any new visual journey has been
-handed to `walkthrough-video`.
+between them is the behavior you changed. Hand any required walkthrough to
+`walkthrough-video` at its PR stage, or earlier on an explicit user request.
 
 ## 6. Put it where the user will find it
 
@@ -227,6 +234,6 @@ in the durable record.
 - **A screenshot standing in for the interaction.** The final pixels do not
   prove that the supported trigger, intermediate states, assistant actions, or
   persistence path worked.
-- **Closing the runtime proof gate here.** Visual proof supplies evidence to
-  the shared receipt; only the complete, current receipt validator can admit
-  review, landing, or a success claim.
+- **Closing runtime acceptance from a screenshot.** Visual evidence does not
+  replace the calling workflow's real interaction and completion checks.
+  Use a structured receipt validator only when that workflow requires one.

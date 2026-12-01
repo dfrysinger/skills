@@ -60,6 +60,9 @@ manage_schedule action=create interval=30m \
   design action. The native design objective is the primary loop; this reminder
   is only its liveness and recovery backstop. Do not implement, duplicate an
   active owner, infer owner state from files, or replace unrelated state.
+  For a new blocker, research how teammates solved it and use
+  constraint-challenge to find an autonomous route within existing authority
+  before escalating. Do not repeat unchanged searches or blocked actions.
   Apply the Keep user requests visible rule from unattended-run: lead the
   final reply with any unresolved user request and its full context.
   If status is waiting_user, remain
@@ -90,7 +93,8 @@ When a genuine user-only decision leaves no independent action ready:
 2. stop and verify removal of the design reminder;
 3. let the current objective cycle finish on `waiting_user`; and
 4. ask with the context needed to answer, including in the final reply if
-   this suspension is observed by a scheduled prompt.
+   this suspension is observed by a scheduled prompt. Give exact simple
+   steps for the required user action, not an unexplained internal status.
 
 After a later user turn makes work ready, set status to `active`, increment and
 persist the cycle, recreate any missing reminder, and deliver the new objective.
@@ -106,9 +110,10 @@ When an existing instruction authorizes implementation:
 
 1. persist `handoff_pending`;
 2. return the approved work order to `development-loop`;
-3. let `development-loop` choose attended or unattended execution;
-4. for attended work, stop the design reminder, persist `approved`, and
-   continue without the normal unattended pair;
+3. let `development-loop` choose attended or unattended execution, defaulting
+   to `unattended-run` continuity for work tasks;
+4. if the user explicitly declines background continuity, stop the design
+   reminder, persist `approved`, and continue attended without the normal pair;
 5. for unattended work, create and confirm the normal hourly progress and
    four-hour charter reminders before stopping the design reminder;
 6. persist an `implementation_objective_handoff` record in the implementation

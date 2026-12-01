@@ -1,6 +1,6 @@
 ---
 name: self-compact
-description: Keep Copilot CLI working context lean while preserving decisions, active state, drafts, and session-bound resources through deliberate compaction. Use when a task finishes, work changes phase, a review round ends, tool history grows, the agent becomes stuck or repetitive, a durable work order enables a soft reset, or a long-lived session needs retirement.
+description: Compact proactively at meaningful task and phase transitions, including user-directed changes of direction, while preserving decisions, active state, drafts and session-bound resources. Also use when tool history grows, a review round ends, the agent becomes repetitive, or a session needs retirement.
 ---
 
 # self-compact
@@ -199,6 +199,27 @@ one corroborating nonce-bearing root `user.message` after the matching
 completion. Event logs cannot upgrade a failed, ambiguous, or version-skewed
 receipt. Queued delivery is rejected. The verifier never types or retries the
 continuation.
+
+## Compact at transitions, not only at the context limit
+
+Use this proactively after design decisions settle, before entering a
+different implementation task, after a review phase closes, and when user
+steering changes the task or direction. Persist the revised work order,
+material decisions, learned behavior, exact next action and live owner or
+resource pointers first. Give the user a plain-language handoff about what
+was learned and built before the final compaction tool call.
+
+A material direction change also invokes `constraint-challenge`; compaction
+preserves its decision, it does not replace the challenge. Use
+`unattended-run`'s existing recovery reminders before a same-session handoff.
+Do not cancel, duplicate or abandon a real run or delegate to compact.
+
+Compact once per meaningful transition. A user reply that only asks for
+status, a reminder, or the post-compact continuation is not another task
+transition. After resuming, perform the saved next action before considering
+another compact. At terminal completion, clean up the task's schedules and
+objective and report the result; do not start a fresh continuation solely to
+compact an already-finished task.
 
 ## Failure handling
 

@@ -32,6 +32,27 @@ source-code terminology, or an unstated relationship between parts. Re-establish
 the purpose, the important pieces, and how they fit together before asking the
 reader to reason about a change. This includes decisions they made themselves.
 
+## Bring the user along on every turn
+
+When the user sends a message during ongoing work, answer it and briefly
+connect it to what has been learned and implemented so far. Explain the
+relevant behavior and how the pieces fit together at a high level, assuming
+the user does not know the codebase or most of the technology. Define a
+necessary technical term when it first matters instead of using file or
+component names as the explanation.
+
+Teach the finding that helps the user steer: what a real run revealed, what
+now works, why the next action follows, or how their direction changes the
+approach. Separate implemented and observed behavior from a proposal or
+untested expectation. Include a known limitation when it affects the choice.
+The user should learn how the system works, not just that the agent is busy.
+
+Scale this to the message. A short question may need one sentence of context,
+not a repeated project report. If nothing new has been learned or built,
+answer directly without manufacturing progress. At a real task transition,
+explain the relevant learning and current implementation before handing off
+or compacting, then continue the work.
+
 ## The shape
 
 **Open with the result or the "so what" in a sentence or two.** Use the shape

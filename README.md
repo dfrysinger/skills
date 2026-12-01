@@ -55,13 +55,13 @@ For cross-computer messaging setup, see the
 | --- | --- |
 | Explore how a project should solve a problem | [`scout`](./skills/scout/SKILL.md) |
 | Map implemented architecture or audit a call-flow diagram | [`arch-map`](./skills/arch-map/SKILL.md) |
-| Design a systemic or high-risk change | [`design-doc`](./skills/design-doc/SKILL.md) |
+| Define a change, from a short bounded fix to a high-risk design | [`design-doc`](./skills/design-doc/SKILL.md) |
 | Challenge whether a design's premises still justify its scope | [`constraint-challenge`](./skills/constraint-challenge/SKILL.md) |
 | Build, fix, and ship a change | [`development-loop`](./skills/development-loop/SKILL.md) |
 | Review a change with two independent model families | [`dual-review`](./skills/dual-review/SKILL.md) |
 | Prove a user-visible change works in the real product | [`visual-proof`](./skills/visual-proof/SKILL.md) |
-| Add a video walkthrough of new UX to a pull request | [`walkthrough-video`](./skills/walkthrough-video/SKILL.md) |
-| Run a long task without losing the plan | [`unattended-run`](./skills/unattended-run/SKILL.md) |
+| Attach a video of user-facing changes to a production PR | [`walkthrough-video`](./skills/walkthrough-video/SKILL.md) |
+| Keep a work task moving and stop its automation when done | [`unattended-run`](./skills/unattended-run/SKILL.md) |
 | Search historical and running agent transcripts | [`session-transcript-census`](./skills/session-transcript-census/SKILL.md) |
 | Pass work to another named agent | [`handoff`](./skills/handoff/SKILL.md) + [`mailbox`](./skills/mailbox/SKILL.md) |
 | Draft or improve a prompt through measured technique selection | [`prompt-engineering`](./skills/prompt-engineering/SKILL.md) |
@@ -73,16 +73,23 @@ For cross-computer messaging setup, see the
 The default path is:
 
 1. [`scout`](./skills/scout/SKILL.md) finds what already exists and recommends whether to reuse, extend, or create.
-2. [`grill-me`](./skills/grill-me/SKILL.md) resolves the user need, scope, and decisions before a systemic or critical design is fixed.
-3. [`design-doc`](./skills/design-doc/SKILL.md) defines the durable work order and runs [`constraint-challenge`](./skills/constraint-challenge/SKILL.md) before and after selecting its architecture.
+2. [`grill-me`](./skills/grill-me/SKILL.md) resolves material user decisions that existing direction and repository evidence do not already answer.
+3. [`design-doc`](./skills/design-doc/SKILL.md) normally defines the durable work order, short for bounded work. [`constraint-challenge`](./skills/constraint-challenge/SKILL.md) challenges it at finalization and on major changes of direction or plan, including blockers, new information and user steering.
 4. [`prototype`](./skills/prototype/SKILL.md) sketches major UI changes in disposable HTML before implementation.
-5. [`development-loop`](./skills/development-loop/SKILL.md) owns implementation, targeted checks, live proof, review, and landing.
+5. [`development-loop`](./skills/development-loop/SKILL.md) owns implementation, targeted checks, live proof, review, and landing. Its [PR handoff](./skills/development-loop/SKILL.md#prepare-the-pr-handoff) requires simple diagrams for architectural PRs, except disposable staging PRs explicitly not for merging.
 6. [`guardrails`](./skills/guardrails/SKILL.md) turns important architecture rules into deterministic checks.
 7. [`visual-proof`](./skills/visual-proof/SKILL.md) captures precise still-image evidence for behavior that must be seen.
-8. [`walkthrough-video`](./skills/walkthrough-video/SKILL.md) records and attaches the real journey for pull requests that add new UX.
-9. [`dual-review`](./skills/dual-review/SKILL.md) uses independent model families to find and verify material defects.
+8. [`walkthrough-video`](./skills/walkthrough-video/SKILL.md) records and attaches the real changed journey for production PRs with user-facing changes, including fixes. Earlier recording requires an explicit user request.
+9. [`dual-review`](./skills/dual-review/SKILL.md) uses independent model families for a quick review before deploying changed code, including to staging, with a narrow small-fix staging exception. Local runs can happen first. Testing an unchanged staging build does not require another review. Deep [`code-review`](./skills/code-review/SKILL.md) belongs at production-PR preparation, with at most three rounds and an earlier stop when clean.
 
-The process scales with risk. A bounded fix should stay bounded. A systemic change earns a design, deterministic architecture checks, and stronger live proof.
+The process scales with risk. A bounded fix normally gets a short design, not
+an automatic exemption; genuinely trivial fixes can skip it.
+[`unattended-run`](./skills/unattended-run/SKILL.md) is the default for work tasks
+and cleans up all task-owned schedules and continuation when done.
+[`self-compact`](./skills/self-compact/SKILL.md) runs proactively at meaningful
+task transitions, including changes directed by the user.
+[`explain`](./skills/explain/SKILL.md) keeps the user learning what has been built
+and how it works, rather than only reporting activity.
 
 <img width="5056" height="8704" alt="Development flow from exploration through implementation, proof, and review" src="https://github.com/user-attachments/assets/ad75e933-cd7b-48a3-ba59-aa418dc4f481" />
 
@@ -230,7 +237,7 @@ ownership, progress reminders, and a verifiable stopping condition.
 - **[`development-loop`](./skills/development-loop/SKILL.md):** Develop and ship a non-trivial change through a process sized to its actual risk.
 - **[`guardrails`](./skills/guardrails/SKILL.md):** Compile prose architecture rules into deterministic checks that catch structural and behavioral drift.
 - **[`visual-proof`](./skills/visual-proof/SKILL.md):** Capture and inspect visual evidence for a running UI candidate.
-- **[`walkthrough-video`](./skills/walkthrough-video/SKILL.md):** Record, validate, inspect, and attach a candidate-bound walkthrough for pull requests that add new UX.
+- **[`walkthrough-video`](./skills/walkthrough-video/SKILL.md):** Record, inspect, and attach the real changed journey for production PRs with user-facing changes, including fixes.
 - **[`unattended-run`](./skills/unattended-run/SKILL.md):** Keep a long Copilot CLI run anchored to its plan, operating rules, and completion gates.
 
 ### Review and independent judgment

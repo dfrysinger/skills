@@ -1,42 +1,43 @@
 ---
 name: walkthrough-video
-description: Record, inspect, and attach a candidate-bound video walkthrough for a new user-facing UX before its pull request is created or updated. Use when a change adds a screen, control, interaction, or materially new visual journey that reviewers need to see in motion. Fixes may use visual-proof's paired screenshots instead unless the user asks for video.
+description: Record, inspect, and attach a video of the real changed journey. Use when preparing a production PR with user-facing changes, including fixes, or when the user explicitly requests a walkthrough earlier.
 ---
 
 # walkthrough-video
 
-A new UX pull request carries a short movie of the real feature. The movie
-helps a reviewer understand the journey; `development-loop`'s live-proof
-receipt remains the authority that the journey worked.
+A production PR with user-facing changes carries a short movie of the real
+changed journey. The movie helps a reviewer understand the behavior; it
+complements rather than replaces end-to-end acceptance.
 
 ## 1. Confirm that video is required
 
-Video is required when the change adds or materially expands a user-facing
-visual journey: a new screen, control, interaction, transition, or multi-step
-flow. A visual fix may use `visual-proof`'s before/after screenshots. Pure API,
-service, or CLI behavior with no graphical UX does not require a movie.
+Follow `development-loop`'s
+[PR handoff](../development-loop/SKILL.md#prepare-the-pr-handoff) for when a video
+is required. User-facing fixes are included, not just new screens or flows.
+For a CLI journey, record the terminal; an internal-only API or service change
+with no user-facing journey does not require a movie.
 
 Record the classification in the change baton before creating or updating the
 pull request. When required, name the journey the movie will show, its start
 state, important interactions, terminal state, and forbidden surfaces. Plan
-the journey early, but record only after `development-loop` freezes the final
-reviewed candidate.
+the journey early, but record the review-ready implementation rather than
+delaying the first local run or staging test.
 
 Complete when the baton says `walkthrough: required` or `walkthrough: not
 required` with a reason, and a required walkthrough has a defined journey.
 
 ## 2. Bind and rehearse the real candidate
 
-Use the product repository's existing journey runner, browser harness, or
-native recording path. Bind the recorder to the exact frozen candidate and
-running process using the same identity evidence as the live-proof receipt.
-Complete authentication, MFA, account selection, and other protected input
-before recording.
+Use the product repository's existing journey runner, browser harness, terminal
+or native recording path. Confirm that the running product loads the intended
+changed implementation using an existing version, resolved path or observable
+result. Complete authentication, MFA, protected account selection and any
+other protected input before recording.
 
-When no supported route can record the real surface, follow `visual-proof`
-section 3a: add a debug-gated, repository-owned journey and recording route,
-document it, and validate it as product code. An unbound desktop recording or
-one-off external script does not prove which candidate was shown.
+When no existing supported route can record the real surface, name the missing
+capability and leave the required movie outstanding. A missing recorder is not
+permission to build a new harness or app endpoint. A recording that cannot be
+associated with the changed implementation does not satisfy the handoff.
 
 Run the entire journey once without recording. A rehearsal failure is product
 or harness evidence to diagnose and fix, not a reason to hide the failed step,
@@ -55,8 +56,7 @@ result. Do not include passwords, tokens, private messages, one-time codes, or
 authentication screens.
 
 Prefer MP4 or MOV using a broadly supported H.264 or HEVC video stream. Store
-the movie and its receipt outside build inputs so recording does not change the
-candidate fingerprint.
+the movie and its media receipt outside build inputs.
 
 Complete when one final movie represents the full successful journey without
 cuts that conceal product behavior.
@@ -93,6 +93,11 @@ evidence fields, not verifier conclusions.
 
 ## 5. Put the movie in the pull request
 
+For an explicitly requested early video when no PR handoff is due, deliver the
+inspected movie through an existing user-accessible route. Do not create a PR
+merely to deliver that video. Apply the attachment steps below when preparing
+the production PR.
+
 Use the host's PR-media uploader. On GitHub, use the built-in
 `github-pr-media` skill to upload the binary to the repository's user
 attachments before creating the PR, or to update an existing PR. A local path,
@@ -108,19 +113,20 @@ Create a `## Walkthrough` section in the PR body containing:
 
 Open the PR page and confirm the movie player or link is present and reachable.
 If later edits change the demonstrated journey, record and attach a successor
-movie from the new frozen candidate. Documentation-only or test-only deltas
+movie from the changed implementation. Documentation-only or test-only deltas
 that cannot affect the journey may retain the original movie when the receipt
 records why.
 
-Complete when the PR body visibly contains a reachable video for the current
-candidate and identifies what the reviewer should watch.
+Complete when an early requested movie is delivered, or, at the PR handoff,
+the PR body visibly contains a reachable video for the current candidate and
+identifies what the reviewer should watch.
 
 ## Pitfalls
 
 - **A polished failure.** The movie is evidence; it cannot hide a broken product
   path.
 - **Video replacing proof.** Pixels do not prove every tool call, persistence
-  boundary, or forbidden outcome. Keep the live-proof receipt.
+  boundary, or forbidden outcome. Keep the actual end-to-end acceptance.
 - **Recording authentication.** Prepare protected input before capture.
 - **Stale candidate.** A movie from another commit is not current evidence.
 - **Unattached artifact.** The PR must contain the hosted movie, not only a
@@ -128,7 +134,9 @@ candidate and identifies what the reviewer should watch.
 
 ## Verification
 
-The walkthrough is complete when the real frozen candidate passes rehearsal,
-the final movie fully decodes and has been visually and sensitivity reviewed,
-its receipt binds the artifact to the candidate, and the pull request's
-`## Walkthrough` section contains the reachable movie and journey description.
+The walkthrough is complete when the intended changed implementation passes
+rehearsal, the final movie fully decodes and has been visually and sensitivity
+reviewed, and its receipt binds the artifact to the candidate. An early request
+completes with delivery of the accessible movie. At production-PR handoff,
+the PR's `## Walkthrough` section must contain the reachable movie and journey
+description.

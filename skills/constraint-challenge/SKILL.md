@@ -1,12 +1,29 @@
 ---
 name: constraint-challenge
-description: Challenge proposed scope before implementation. Use when a plan may be adding mechanisms, controls, proof, coordination, or operational work beyond what the user outcome requires.
+description: Challenge constraints at design finalization and when blockers, new evidence or user steering materially change direction or the plan, whether expanding, narrowing or replacing it. Also use when proposed mechanisms, controls, proof, coordination or operational work may exceed the user outcome.
 ---
 
 # constraint-challenge
 
 Find the smallest justified path to the user's outcome. Be strict about adding
 scope, not about removing unsupported scope.
+
+## When to challenge
+
+Run at design finalization, including for a short bounded design, and before
+following a material change in direction or plan. A blocker, new information
+or user steering can require a challenge even when scope shrinks or stays the
+same size. Reopen the affected assumptions and dependent conclusions; reuse
+unchanged evidence. Routine implementation fixes and repeated invocations of
+an unchanged action do not require a new challenge.
+
+Keep the existing method below, scaled to the decision. A small decision gets
+a focused answer, not a new proof framework. Challenge the proposed changed
+path while continuing independently authorized local runs on unchanged paths.
+Review changed code before deployment using `dual-review` and its narrow
+small-fix staging exception. Tests against an unchanged
+staging build need no new review. A challenge or review does not grant authority
+for an exact operation or revision and does not replace final E2E acceptance.
 
 ## Method
 
