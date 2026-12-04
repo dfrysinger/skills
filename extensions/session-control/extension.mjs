@@ -94,6 +94,8 @@ const rotationBarrier =
   join(activeSessionStateDir, "rotation.barrier");
 const deliveryLock = join(activeSessionStateDir, "delivery.lock");
 let heartbeatRefreshing = false;
+let heartbeatPublished = false;
+let heartbeatPublicationFailed = false;
 let identityRefreshing = false;
 let initialTmuxSessionError;
 let initialSessionNameError;
@@ -132,22 +134,24 @@ const diagnostics = createDiagnosticLogger(
 );
 let pumping = false;
 
-await Promise.all(
-  [
-    pendingDir,
-    processingDir,
-    completedDir,
-    failedDir,
-    instancesDir,
-    dedupeDir,
-    activeSessionStateDir,
-  ].map((dir) => mkdir(dir, { recursive: true, mode: 0o700 })),
-);
-await writeJson(join(activeSessionStateDir, "session-control-root.json"), {
-  root,
-  generation,
-  updatedAt: new Date().toISOString(),
-});
+async function initializeStorage() {
+  await Promise.all(
+    [
+      pendingDir,
+      processingDir,
+      completedDir,
+      failedDir,
+      instancesDir,
+      dedupeDir,
+      activeSessionStateDir,
+    ].map((dir) => mkdir(dir, { recursive: true, mode: 0o700 })),
+  );
+  await writeJson(join(activeSessionStateDir, "session-control-root.json"), {
+    root,
+    generation,
+    updatedAt: new Date().toISOString(),
+  });
+}
 diagnostics.log("extension.started", {
   extensionPath: import.meta.url,
   pluginVersion,
@@ -247,8 +251,13 @@ async function assertRotationNotActive() {
 async function writeJson(path, value) {
   await mkdir(dirname(path), { recursive: true });
   const temporaryPath = `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
-  await writeFile(temporaryPath, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
-  await rename(temporaryPath, path);
+  try {
+    await writeFile(temporaryPath, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
+    await rename(temporaryPath, path);
+  } catch (error) {
+    await rm(temporaryPath, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 async function refreshIdentity() {
@@ -302,23 +311,38 @@ async function refreshIdentity() {
 }
 
 async function writeHeartbeatSnapshot() {
-  await writeJson(join(instancesDir, `${session.sessionId}-${generation}.json`), {
-    sessionId: session.sessionId,
-    tmuxSession,
-    sessionName,
-    generation,
-    hostPid: process.ppid,
-    pid: process.pid,
-    pluginVersion,
-    updatedAt: new Date().toISOString(),
-  });
+  try {
+    if (!heartbeatPublished) await initializeStorage();
+    await writeJson(join(instancesDir, `${session.sessionId}-${generation}.json`), {
+      sessionId: session.sessionId,
+      tmuxSession,
+      sessionName,
+      generation,
+      hostPid: process.ppid,
+      pid: process.pid,
+      pluginVersion,
+      updatedAt: new Date().toISOString(),
+    });
+    heartbeatPublished = true;
+    if (heartbeatPublicationFailed) {
+      diagnostics.log("heartbeat.publish_recovered");
+      heartbeatPublicationFailed = false;
+    }
+    return true;
+  } catch (error) {
+    if (!heartbeatPublicationFailed) {
+      heartbeatPublicationFailed = true;
+      diagnostics.log("heartbeat.publish_failed", { error: errorDetails(error) });
+    }
+    return false;
+  }
 }
 
 async function writeHeartbeat() {
   if (heartbeatRefreshing) return;
   heartbeatRefreshing = true;
   try {
-    await writeHeartbeatSnapshot();
+    if (!(await writeHeartbeatSnapshot())) return;
     void refreshIdentity()
       .then(async (changed) => {
         if (changed) await writeHeartbeatSnapshot();
@@ -1131,7 +1155,7 @@ async function recoverStalePendingRequests() {
 
 let recovering = false;
 async function recoverStaleClaims() {
-  if (recovering || pumping) return;
+  if (!heartbeatPublished || recovering || pumping) return;
   recovering = true;
   try {
     await recoverStalePendingRequests();
@@ -1314,7 +1338,7 @@ async function findDedupeReservation(request, currentName) {
 }
 
 async function pump() {
-  if (pumping || recovering) return;
+  if (!heartbeatPublished || pumping || recovering) return;
   pumping = true;
   try {
     const names = (await readdir(pendingDir))

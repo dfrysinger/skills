@@ -69,7 +69,7 @@ function fingerprint(request) {
     .digest("hex");
 }
 
-async function createHarness(initialState = {}) {
+async function createHarness(initialState = {}, options = {}) {
   const root = await mkdtemp(join(tmpdir(), "session-control-extension-"));
   const inbox = join(root, "inbox");
   const statePath = join(root, "state.json");
@@ -468,7 +468,54 @@ export async function joinSession() {
 `,
   );
   const legacyRotationBarrier = join(root, "legacy-rotation.barrier");
-  const child = spawn(process.execPath, [extensionPath], {
+  const preloadPath = join(root, "io-failures.mjs");
+  const ioFailuresPath = join(root, "io-failures.jsonl");
+  if (options.injectIoFailures) {
+    await writeFile(ioFailuresPath, "");
+    await writeFile(
+      preloadPath,
+      `
+import fs from "node:fs";
+import promises from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
+import { basename, dirname } from "node:path";
+
+const appendFileSync = fs.appendFileSync;
+const writeFile = promises.writeFile;
+const state = () => JSON.parse(fs.readFileSync(process.env.MOCK_STATE, "utf8"));
+const noSpace = () => Object.assign(new Error("injected ENOSPC"), {code: "ENOSPC"});
+for (const operation of ["mkdir", "writeFile", "rename"]) {
+  const original = promises[operation];
+  promises[operation] = async (...args) => {
+    const failure = state().ioFailure;
+    const path = String(operation === "rename" ? args[1] : args[0]);
+    const target = failure?.target;
+    const matches =
+      (target === "heartbeat" && basename(dirname(path)) === "instances") ||
+      (target === "root-hint" && basename(path).startsWith("session-control-root.json")) ||
+      (target === "storage" && path === process.env.COPILOT_SESSION_CONTROL_DIR + "/pending");
+    if (failure?.operation === operation && matches) {
+      if (operation === "writeFile") await writeFile(args[0], "partial");
+      appendFileSync(process.env.MOCK_IO_FAILURES, JSON.stringify({operation, path}) + "\\n");
+      throw noSpace();
+    }
+    return original(...args);
+  };
+}
+fs.appendFileSync = (...args) => {
+  if (state().ioDiagnosticFailure && String(args[1]).includes('"event":"heartbeat.publish_failed"')) {
+    throw noSpace();
+  }
+  return appendFileSync(...args);
+};
+syncBuiltinESMExports();
+`,
+    );
+  }
+  const child = spawn(process.execPath, [
+    ...(options.injectIoFailures ? ["--import", preloadPath] : []),
+    extensionPath,
+  ], {
     env: Object.fromEntries(
       Object.entries({
       ...process.env,
@@ -480,6 +527,7 @@ export async function joinSession() {
         : undefined,
       MOCK_STATE: statePath,
       MOCK_CALLS: callsPath,
+      MOCK_IO_FAILURES: ioFailuresPath,
       MOCK_DEDUPE_DIR: join(inbox, "dedupe"),
       MAILBOX_SELF_ADDRESS: initialState.mailboxSelfAddress,
       CLAUDE_CODE_MESSAGING_SOCKET: undefined,
@@ -510,16 +558,22 @@ export async function joinSession() {
   });
 
   let heartbeatPath;
-  const heartbeat = initialState.rejectJoin
-    ? undefined
-    : await waitFor(async () => {
-        const instances = join(inbox, "instances");
-        const names = await readdir(instances);
-        const name = names.find((entry) => entry.endsWith(".json"));
-        if (!name) return undefined;
-        heartbeatPath = join(instances, name);
-        return readJson(heartbeatPath);
-      }, "extension heartbeat");
+  let heartbeat;
+  async function waitForHeartbeat() {
+    heartbeat = await waitFor(async () => {
+      assert.equal(child.exitCode, null, stderr);
+      const instances = join(inbox, "instances");
+      const names = await readdir(instances);
+      const name = names.find((entry) => entry.endsWith(".json"));
+      if (!name) return undefined;
+      heartbeatPath = join(instances, name);
+      return readJson(heartbeatPath);
+    }, "extension heartbeat");
+    return heartbeat;
+  }
+  if (!initialState.rejectJoin && !options.deferHeartbeat) {
+    await waitForHeartbeat();
+  }
 
   async function setState(patch) {
     await writeState(statePath, { ...(await readJson(statePath)), ...patch });
@@ -593,7 +647,18 @@ export async function joinSession() {
     legacyRotationBarrier,
     child,
     exit,
-    heartbeat,
+    get heartbeat() {
+      return heartbeat;
+    },
+    waitForHeartbeat,
+    stderr: () => stderr,
+    async ioFailures() {
+      return (await readFile(ioFailuresPath, "utf8"))
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
+    },
     currentHeartbeat: () => readJson(heartbeatPath),
     request,
     receipt,
@@ -602,6 +667,123 @@ export async function joinSession() {
     setState,
     stop,
   };
+}
+
+async function waitForIoFailures(harness, count) {
+  for (let attempt = 0; attempt < 1_000; attempt += 1) {
+    assert.equal(harness.child.exitCode, null, harness.stderr());
+    const failures = await harness.ioFailures();
+    if (failures.length >= count) return failures;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  assert.fail(`timed out waiting for ${count} injected I/O failures`);
+}
+
+test("heartbeat publication survives repeated ENOSPC and resumes SDK requests", async () => {
+  const harness = await createHarness({}, { injectIoFailures: true });
+  try {
+    const first = harness.heartbeat;
+    const instances = join(harness.inbox, "instances");
+    const unrelated = join(instances, "another-worker.tmp");
+    await writeFile(unrelated, "not owned by this publication");
+    await harness.setState({
+      ioFailure: { operation: "writeFile", target: "heartbeat" },
+    });
+    await waitForIoFailures(harness, 3);
+    assert.equal(harness.child.exitCode, null);
+    assert.deepEqual(await harness.currentHeartbeat(), first);
+    assert.ok(Date.now() - Date.parse(first.updatedAt) >= 15_000);
+    await waitFor(async () => {
+      const names = await readdir(instances);
+      return names.filter((name) => name.endsWith(".tmp")).length === 1
+        ? names : undefined;
+    }, "failed heartbeat temporary file cleanup");
+    assert.equal(await readFile(unrelated, "utf8"), "not owned by this publication");
+    assert.equal(
+      (await harness.diagnosticEntries()).filter(
+        (entry) => entry.event === "heartbeat.publish_failed",
+      ).length,
+      1,
+    );
+
+    await harness.setState({ ioFailure: null });
+    const recovered = await waitFor(async () => {
+      const current = await harness.currentHeartbeat();
+      return current.updatedAt !== first.updatedAt ? current : undefined;
+    }, "heartbeat recovery");
+    assert.equal(recovered.generation, first.generation);
+    assert.equal(recovered.pid, first.pid);
+    assert.equal(recovered.sessionName, first.sessionName);
+    await harness.request("after-storage-recovery", {
+      kind: "send",
+      prompt: "storage is available again",
+      mode: "immediate",
+    });
+    assert.equal(
+      (await harness.receipt("completed", "after-storage-recovery")).result.delivery,
+      "idle",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.equal((await harness.calls()).filter((call) => call.kind === "send").length, 1);
+    assert.equal(
+      (await harness.diagnosticEntries()).filter(
+        (entry) => entry.event === "heartbeat.publish_recovered",
+      ).length,
+      1,
+    );
+  } finally {
+    await harness.stop();
+  }
+});
+
+for (const failure of [
+  { operation: "writeFile", target: "heartbeat" },
+  { operation: "rename", target: "root-hint" },
+  { operation: "mkdir", target: "storage" },
+]) {
+  test(`heartbeat startup retries ${failure.target} ${failure.operation} failure`, async () => {
+    const harness = await createHarness({
+      ioFailure: failure,
+      ioDiagnosticFailure: true,
+    }, { injectIoFailures: true, deferHeartbeat: true });
+    try {
+      await waitForIoFailures(harness, 2);
+      assert.equal(harness.child.exitCode, null);
+      await waitFor(async () => {
+        const names = await readdir(join(harness.inbox, "instances"));
+        return names.length === 0 ? true : undefined;
+      }, "unpublished heartbeat cleanup");
+      assert.deepEqual(await harness.calls(), []);
+      const stateDirectory = join(harness.root, "session-state", "test-session");
+      await waitFor(
+        async () =>
+          (await readdir(stateDirectory)).some((name) => name.endsWith(".tmp"))
+            ? undefined : true,
+        "startup publication temporary file cleanup",
+      );
+      assert.equal(
+        harness.stderr().split("\n").filter(
+          (line) => line.includes("could not write diagnostic log"),
+        ).length,
+        1,
+      );
+      await harness.setState({ ioFailure: null, ioDiagnosticFailure: false });
+      await harness.waitForHeartbeat();
+      await harness.request("startup-recovered", { kind: "reload-extensions" });
+      assert.equal(
+        (await harness.receipt("completed", "startup-recovered")).result.reloadRequested,
+        true,
+      );
+      assert.equal(
+        (await harness.diagnosticEntries()).filter(
+          (entry) => entry.event === "heartbeat.publish_recovered",
+        ).length,
+        1,
+      );
+    } finally {
+      await harness.stop();
+    }
+  });
 }
 
 test("background workers withdraw aliases and refuse stale named requests", async () => {
