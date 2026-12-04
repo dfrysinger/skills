@@ -305,7 +305,14 @@ platform/product observations. Read
 API harness, collector or substituted component participates in proof.
 Use `visual-proof` for graphical evidence and actually inspect its captures.
 
-Treat login, MFA, JIT, account selection and protected input as a human handoff.
+Complete authorized synthetic test-account creation, fixture-role assignment
+and sign-in yourself in owned, isolated development/test environments. Use
+test-only credentials without exposing them in transcripts or logs. Keep
+real-user changes, production access, external-service signups and real-account
+SSO/MFA bypass outside that grant.
+
+For real accounts, treat login, SSO, MFA, JIT, account selection and protected
+input as a human handoff.
 The agent sets up and verifies the real protected-input page is visible,
 stable and usable before asking the user to act. A URL, copied code, launcher
 success or blank window is not readiness. Diagnose a broken handoff rather
