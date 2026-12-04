@@ -1,8 +1,17 @@
 ---
 name: rotate-session
-description: Rotate a long-lived Copilot CLI session into a fresh one that rebuilds context by reading the old session's plan, checkpoints, todos, and transcript off disk. Use when the user says "rotate this session" or "start fresh but keep where we are", or when a session has grown slow to load or fails to load at all.
+description: Rotate a long-lived session into a fresh one that rebuilds context from durable work files and available prior history. Use when the user says "rotate this session" or "start fresh but keep where we are", or when a session has grown slow to load or fails to load at all.
 argument-hint: "Optionally, what the fresh session should focus on first."
 ---
+
+## OpenCode
+
+Write a durable handoff in the current workspace with the task, decisions,
+files in progress, verification state, and next action. Record the old
+session ID when available. Ask the user to run `/new` in the same workspace
+and give them a seed prompt that links to the handoff. The old conversation
+remains accessible through `/sessions`. Stop here; the Copilot rotation
+scripts below cannot rotate an OpenCode conversation.
 
 # rotate-session
 

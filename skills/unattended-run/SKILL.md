@@ -1,9 +1,29 @@
 ---
 name: unattended-run
-description: Keep a long, unattended Copilot CLI run on course with an hourly progress nudge, a four-hour charter check, event-driven governance, and an optional autopilot objective. Use when starting a long autopilot or `/goal` run against a plan doc, sharpening its objective, or preventing drift or idle stalls across context compactions.
+description: Keep a long unattended run on course with progress nudges, charter checks, and a durable objective. Use when starting an unattended run against a plan, sharpening its objective, or preventing drift and idle stalls across context compaction.
 ---
 
 # unattended-run
+
+## OpenCode
+
+When the user explicitly asks to start an unattended run, record its
+objective, allowed work, completion checks, and stop time in a durable
+plan. If the host exposes `automation.create`, schedule an hourly progress
+nudge and a four-hour charter check as separate prompt automations targeted
+at this exact OpenCode session. Set `expires` to the agreed stop time.
+
+The progress nudge asks the agent to resume the next authorized step or
+report the blocker. The charter check asks it to reread the plan and
+reconcile completed work, blockers, and the next step against the charter.
+Both prompts must point to the exact plan path, stop if the plan is complete
+or paused, and avoid widening authorization. Record the automation IDs in
+the plan and delete both automations on completion or cancellation. Verify
+the target and cadence from the returned automation records.
+
+If scheduling is unavailable, state that and leave the durable plan for
+manual resumption. Do not run Copilot's scheduling or autopilot commands
+from OpenCode. The rest of this skill is Copilot-specific.
 
 For a long, unattended Copilot CLI run, four things keep the agent on
 course:

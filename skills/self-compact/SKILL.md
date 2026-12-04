@@ -1,9 +1,15 @@
 ---
 name: self-compact
-description: Keep Copilot CLI working context lean while preserving decisions, active state, drafts, and session-bound resources through deliberate compaction. Use when a task finishes, work changes phase, a review round ends, tool history grows, the agent becomes stuck or repetitive, a durable work order enables a soft reset, or a long-lived session needs retirement.
+description: Keep working context lean while preserving decisions, active state, drafts, and session-bound resources through deliberate compaction. Use when a task finishes, work changes phase, a review round ends, tool history grows, the agent becomes stuck or repetitive, a durable work order enables a soft reset, or a long-lived session needs retirement.
 ---
 
 # self-compact
+
+In OpenCode, first save the current decisions, pending work, verification
+state, and exact next action in the durable work order or handoff. Then
+ask the user to run **Compact session** from the command palette. Give
+them the next prompt to send after compaction, with a link to the saved
+state. The Copilot procedure below does not apply to OpenCode.
 
 Compact a Copilot CLI conversation through the private `self_compact` extension
 tool and the session-control SDK extension. The complete compaction payload stays

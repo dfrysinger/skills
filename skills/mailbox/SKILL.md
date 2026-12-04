@@ -3,6 +3,22 @@ name: mailbox
 description: Hand a file or message to another named Copilot CLI, Claude Code, or Codex CLI session. Use when this session has produced a deliverable another named agent should pick up, or the user says to send something to an agent by name (e.g. "send this to juliett"). Addresses distinguish providers and computers; managed Windows sessions use provider-native wakeups, while macOS tmux remains a compatibility path.
 ---
 
+## OpenCode named sessions
+
+Agent Stack uses the address `opencode:<name>` (or
+`opencode:<name>@<machine>` for an existing remote mailbox route).
+Use `node scripts/mailbox.mjs check --name opencode:<name>` with the
+script path relative to this skill. Pass the same `--name` for `read`
+and `ack`, and `--from opencode:<name>` for `send` when sending from
+this session. Do not infer a bare Copilot address for OpenCode.
+
+The launcher watches the durable mailbox and queues a fixed check
+prompt in the OpenCode conversation it opened. No terminal keystrokes
+are needed. Mail remains pending until acknowledged; a sender without a
+wakeup adapter can still save the envelope for the receiver's watcher.
+After rotating to another conversation, exit and relaunch the named
+Agent Stack session to bind the watcher to the new conversation.
+
 # mailbox
 
 Cross-session and cross-computer message + file handoff, keyed by provider,

@@ -56,6 +56,7 @@ session start and use its row.
 | Copilot CLI | `code-review` agent, `background` | `code-review` agent, `background` |
 | Claude Code | `Agent` tool, model `opus`, background | `codex exec -m <model> --sandbox read-only`, or the `codex` plugin's `codex-companion.mjs task --model <model> --effort medium` |
 | Codex CLI | `claude -p --model <model>` | native subagent, `background` |
+| OpenCode | `claude -p --model <model>` | `codex exec -m <model> --sandbox read-only` |
 
 A host lacking a native agent type for the other family still satisfies the
 protocol through that family's own CLI, so a missing agent type is a dispatch
