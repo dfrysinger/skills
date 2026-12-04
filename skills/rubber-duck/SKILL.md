@@ -24,6 +24,7 @@ library call for a rubber-duck pass regardless of where they run.
 | Copilot CLI | the built-in rubber duck agent |
 | Claude Code | `codex exec -m <gpt-model> --sandbox read-only --skip-git-repo-check` |
 | Codex CLI | `claude -p --model <opus-model>` |
+| OpenCode | Use `claude -p --model <opus-model>` when the current model is GPT, or `codex exec -m <gpt-model> --sandbox read-only --skip-git-repo-check` when it is Claude. For other families, use either available reviewer. |
 
 Model identifiers move between generations. Resolve the current full,
 non-mini, non-codex model at session start rather than trusting an example.

@@ -8,6 +8,28 @@ Inspired by [mattpocock/skills](https://github.com/mattpocock/skills).
 
 ## Install
 
+### OpenCode V2
+
+Clone this repository and add its `skills` directory to the `skills` array
+in `~/.config/opencode/opencode.json` (or your existing `opencode.jsonc`):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "skills": ["~/code/skills/skills"]
+}
+```
+
+Adjust the path to your checkout. In OpenCode, run `/reload` and mention
+a skill by ID, for example `@scout`. OpenCode reads the checkout directly,
+including each skill's scripts and references.
+
+This registers the skill prompts. Provider-specific extensions do not
+load through skill discovery. Review skills include OpenCode dispatch
+instructions, and the rotation and compaction skills explain the native
+OpenCode workflow. Mailbox wakeups and Copilot's unattended-run extensions
+still require separate host integrations.
+
 ### GitHub Copilot CLI
 
 ```sh

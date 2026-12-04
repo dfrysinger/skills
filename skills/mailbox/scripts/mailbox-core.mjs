@@ -108,7 +108,7 @@ function validateName(name, label = "mailbox name") {
   return name;
 }
 
-const MAILBOX_PROVIDERS = new Set(["copilot", "claude", "codex"]);
+const MAILBOX_PROVIDERS = new Set(["copilot", "claude", "codex", "opencode"]);
 
 export function canonicalizeMailboxAddress(address) {
   if (typeof address !== "string") {
@@ -1574,7 +1574,7 @@ export function createMailbox(options = {}) {
       if (parsedMailbox.provider !== "copilot") {
         const adapter = wakeupAdapters[parsedMailbox.provider];
         if (!adapter) {
-          if (terminalPokeCli) {
+          if (terminalPokeCli && parsedMailbox.provider !== "opencode") {
             const attemptId = await notificationAttemptId(
               mailboxAddress,
               newest.id,
