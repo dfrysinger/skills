@@ -6,6 +6,7 @@
     "name": "Daniel Frysinger"
   },
   "skills": [
+    "./skills/adr",
     "./skills/arch-map",
     "./skills/authenticated-browse",
     "./skills/autonomous-github-actions",
