@@ -45,6 +45,11 @@ Make the diagram first. Choose the form that best explains the decision:
   state or other suitable diagram. The comparison layout is a default, not a
   restriction; use correspondence lines and gaps only where they make sense.
 
+Align vocabulary across matched parts and repeated jobs, especially Before and
+After. Use the same terms, verbs and sentence patterns for equivalent concepts
+and actions; carry those terms into the numbered explanations. Preserve wording
+differences that reflect real changes in actors, responsibility, scope or behavior.
+
 Name the actual systems or behavior and label undeployed architecture
 **Proposed** or **Selected**, as appropriate. Keep unchanged actors as quiet,
 unnumbered context. Number the decision-relevant steps, components or
@@ -98,6 +103,7 @@ Render the diagram and inspect the complete image for clipped labels, ambiguous
 arrows and readable text. Read the ADR in its normal viewer, checking image
 links and the one-to-one match between diagram numbers and prose. Check
 the depicted architecture against the evidence and the decision's status.
+Compare matched labels for vocabulary drift.
 
 Target one readable page, allowing a second for the diagram. Cut unrelated
 material or separate independent decisions before reducing readability. Page
