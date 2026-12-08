@@ -9,10 +9,14 @@ Record one decision, not a work order. The hero is the diagram; the text explain
 its numbered parts. Aim for one page, or two when the diagram needs the space
 to stay readable.
 
-Use `explain` for prose and approval-status wording. Implementation plans, test
-results, proof status and review history belong in a separately requested
-`design-doc` work order or the PR. Producing that work order, starting
-implementation or running its review process is not part of writing an ADR.
+Use `explain` for prose. The Status line states the approval status once and is
+how the ADR keeps a proposal distinct from a decision; write the body in plain
+present tense, as the decision will read once accepted.
+
+Implementation plans, test results, proof status and review history belong in a
+separately requested `design-doc` work order or the PR. Producing that work
+order, starting implementation or running its review process is not part of
+writing an ADR.
 
 Evidence decides what the ADR says; it is not ADR content. When new evidence,
 test results or review findings arrive, change the ADR only where they change
@@ -29,11 +33,21 @@ use the shape below.
 Establish the decision and the architecture it affects. Where a before state
 exists, verify it from source or evidence. A new feature may have no before
 state; show its proposed architecture rather than inventing a baseline.
-Distinguish selected or proposed behavior from deployed behavior, and keep the
-decision's approval status accurate.
+
+Research every gap before calling it open. When the decision depends on a piece
+you have not confirmed, such as an API, auth path, data store, configuration or
+earlier prototype, check the current implementation: the repository code,
+recently merged PRs, sibling features that already solve the same problem, and
+the team's recent discussion. Reuse or adapt what exists, and name it. A part is
+an open question only when that research finds no existing answer and the
+decision needs a choice nobody has made; state that choice and who makes it in
+the numbered paragraph it affects. When a source you need is out of reach, ask
+the user for it before drafting that part.
 
 **Complete when:** one decision and the known current/proposed states are
-explicit, with uncertain facts marked rather than invented.
+explicit, every gap has been checked against current implementations or raised
+with the user, and each remaining open question names the choice and who makes
+it.
 
 ## 2. Draw the decision
 
@@ -93,16 +107,17 @@ Continue for every diagram number. Retain additional metadata only when the
 repository requires it or the reader needs it to identify the decision.
 
 Each paragraph adds, in ordinary words, the behavior or responsibility the
-diagram cannot carry legibly. Include a constraint, failure behavior or
-tradeoff where it changes that numbered part. Write for an engineer reading the
-ADR a year from now without the project's history: describe the architecture,
-not the project's progress. Name the planned approach and summarize its
-mechanism in a phrase, such as "three checks: org opt-in, org membership, then
-one bulk repository-access lookup", rather than naming functions, settings or
-test fixtures. State which cases the approach covers once, as part of the
-decision, such as "user tokens use the new path; app tokens keep the existing
-per-repository check". Put supporting detail behind a direct link only when
-needed. The body after the diagram is the numbered breakout, not additional
+diagram cannot carry legibly. Include a constraint, failure behavior or tradeoff
+where it changes that numbered part. Write for an engineer reading the ADR a
+year from now without the project's history: describe the architecture, not the
+project's progress. Name the planned approach and summarize its mechanism in a
+phrase, such as "three checks: org opt-in, org membership, then one bulk
+repository-access lookup", rather than naming functions, settings or test
+fixtures. Spend the words on what the decision changes; name the existing
+systems it reuses in a phrase. State which cases the approach covers once, as
+part of the decision, such as "user tokens use the new path; app tokens keep the
+existing per-repository check". Put supporting detail behind a direct link only
+when needed. The body after the diagram is the numbered breakout, not additional
 context, alternatives, consequences, implementation plans, verification tables
 or Definition of Done sections.
 
@@ -117,7 +132,9 @@ Render the diagram and inspect the complete image for clipped labels, ambiguous
 arrows and readable text. Read the ADR in its normal viewer, checking image
 links and the one-to-one match between diagram numbers and prose. Check
 the depicted architecture against the evidence and the decision's status.
-Compare matched labels for vocabulary drift.
+Compare matched labels for vocabulary drift. Reread each paragraph for
+sentences that repeat the Status line, deny something no reader would assume,
+or call a part unsettled that step 1 research would settle; cut or fix them.
 
 Target one readable page, allowing a second for the diagram. Cut unrelated
 material or separate independent decisions before reducing readability. Page
