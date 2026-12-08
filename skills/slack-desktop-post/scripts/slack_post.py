@@ -22,6 +22,7 @@ a 15 s pause in the user's typing), and never moves the pointer. Exit codes:
      --join command) may remain
   8  no 15 s pause in typing within 5 minutes, or the typing listener could not start,
      so Slack was not brought forward (--html paste or deep-link fallback); nothing staged
+  9  message sent, but authentication-link following did not complete; do not resend
  64  usage error, including raw <@ID>/<#ID>/<!here> tokens (they post as literal text)
 """
 import argparse
@@ -29,6 +30,7 @@ import re
 import subprocess
 import sys
 import time
+from urllib.parse import urlsplit
 
 CURLY = str.maketrans({"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"'})
 EMOJI = re.compile(r":[a-z0-9_+\-]+(?:::skin-tone-\d)?:")
@@ -379,6 +381,11 @@ def sidebar_target(win, cid, attr):
     return kids[0] if kids else None
 
 
+def is_destination_title(title, name, workspace):
+    title = title.removeprefix("* ").removeprefix("! ")
+    return title.startswith(f"{name} (") and f" - {workspace} - " in title
+
+
 def conversation_from_url(url, part=2) -> str | None:
     """The conversation ID in a Slack client URL (channel C…/G…, or DM D…); part=1 gives the team ID."""
     m = CLIENT_URL.match(str(url or ""))
@@ -415,6 +422,127 @@ def after_send(err, value) -> tuple[int, str]:
     if value.strip():
         return 6, f"composer did not clear after Send: {value!r}"
     return 0, "sent: composer cleared; read the channel back to confirm"
+
+
+def https_origin(url):
+    if not isinstance(url, str) or re.search(r"[\s\\\x00-\x1f\x7f]", url):
+        return None
+    try:
+        p = urlsplit(url)
+        if (p.scheme != "https" or p.username is not None or p.password is not None
+                or not re.fullmatch(r"[a-zA-Z0-9.-]+", p.hostname or "")):
+            return None
+        return p.hostname.lower(), 443 if p.port is None else p.port
+    except ValueError:
+        return None
+
+
+def message_key(node, attr):
+    m = re.fullmatch(r"message-list_(\d+)\.(\d{6})", str(attr(node, "AXDOMIdentifier") or ""))
+    return tuple(map(int, m.groups())) if m else None
+
+
+def auth_message_list(win, attr):
+    hits = []
+
+    def walk(node, depth=0):
+        if depth > 40:
+            return
+        kids = attr(node, "AXChildren") or []
+        if attr(node, "AXRole") == "AXList" and any(message_key(c, attr) for c in kids):
+            hits.append(node)
+            return
+        for child in kids:
+            walk(child, depth + 1)
+
+    walk(win)
+    if len(hits) != 1:
+        return None, None
+    keys = [message_key(c, attr) for c in attr(hits[0], "AXChildren") or []]
+    return hits[0], max(k for k in keys if k is not None)
+
+
+def auth_record(row, attr):
+    record = {"texts": [], "buttons": [], "mentions": [], "links": [], "leaves": []}
+    todo = [row]
+    visited = 0
+    while todo:
+        visited += 1
+        if visited > 250:
+            raise RuntimeError("authentication reply too large")
+        node = todo.pop()
+        role = attr(node, "AXRole")
+        if role == "AXStaticText":
+            record["texts"].append(str(attr(node, "AXValue") or "").strip())
+            record["leaves"].append((role, record["texts"][-1]))
+        elif role == "AXButton":
+            record["buttons"].append(str(attr(node, "AXTitle") or ""))
+            record["leaves"].append((role, record["buttons"][-1]))
+        elif role == "AXLink":
+            record["mentions"].append(str(attr(node, "AXTitle") or ""))
+            record["links"].append(str(attr(node, "AXURL") or ""))
+            record["leaves"].append((role, record["mentions"][-1]))
+        todo.extend(reversed(attr(node, "AXChildren") or []))
+    return record
+
+
+def app_sender(record, sender):
+    """True when the header's sender button is immediately followed by the APP badge.
+
+    Body text follows the header's timestamp, so an APP word in a message body
+    cannot sit directly after a person's sender button."""
+    leaves = record["leaves"]
+    i = next((n for n, leaf in enumerate(leaves) if leaf == ("AXButton", sender)), None)
+    return i is not None and leaves[i + 1:i + 2] == [("AXStaticText", "APP")]
+
+
+def matching_auth_link(records, text, user, sender, command, origin):
+    requests = [key for key, r in records
+                if "authentication required for" not in r["texts"]
+                and normalize(text) in map(normalize, r["texts"])]
+    if len(requests) > 1:
+        raise RuntimeError("multiple matching requests")
+    if not requests:
+        return None
+    replies = [r for key, r in records if key > requests[0]
+               and app_sender(r, sender)
+               and "@" + user in r["mentions"]
+               and "authentication required for" in r["texts"] and command in r["texts"]]
+    if len(replies) > 1:
+        raise RuntimeError("multiple matching authentication replies")
+    if not replies:
+        return None
+    links = set(u for u in replies[0]["links"] if https_origin(u) == https_origin(origin))
+    if len(links) > 1:
+        raise RuntimeError("multiple matching authentication links")
+    return next(iter(links)) if links else None
+
+
+def follow_auth(read_records, still_there, open_link, *, text, user, sender, command, origin,
+                deadline, clock=time.monotonic, pause=time.sleep):
+    """Return redacted status only; opening a link does not prove authentication."""
+    try:
+        while clock() < deadline:
+            if not still_there():
+                return "destination changed; link not opened"
+            link = matching_auth_link(read_records(), text, user, sender, command, origin)
+            if clock() >= deadline:
+                break
+            if link:
+                if not still_there():
+                    return "destination changed; link not opened"
+                remaining = deadline - clock()
+                if remaining <= 0:
+                    break
+                open_link(link, remaining)
+                return "opened one matching link; verify browser and bot result"
+            pause(min(0.1, max(0, deadline - clock())))
+    except TimeoutError:
+        return "deadline reached; link not opened; do not resend"
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        # Exceptions from browser launch can include the challenge URL.
+        return "reply ambiguous, unreadable, or browser launch failed; do not resend"
+    return "deadline reached; link not opened; do not resend"
 
 
 class Parser(argparse.ArgumentParser):
@@ -569,11 +697,28 @@ def main() -> int:
     p.add_argument("--join", action="store_true",
                    help="if the channel is not in the sidebar, send '/join #<name>' from the open conversation "
                         "so Slack stays behind; joining is visible to the channel. Needs --channel-id")
+    p.add_argument("--auth-user", help="authorized authentication reply's exact @handle, without @")
+    p.add_argument("--auth-sender", help="expected bot's displayed name (reply must also have APP badge)")
+    p.add_argument("--auth-command", help="exact command fragment echoed by the authentication reply")
+    p.add_argument("--auth-origin", help="authorized HTTPS authentication origin, without a path")
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--send", action="store_true", help="press Send after verification (default: dry run)")
     mode.add_argument("--leave", action="store_true",
                       help="leave the verified draft in the composer for the user to edit and send")
     a = p.parse_args()
+    auth_args = (a.auth_user, a.auth_sender, a.auth_command, a.auth_origin)
+    if any(v is not None for v in auth_args):
+        if not all(v and v.strip() == v for v in auth_args):
+            p.error("authentication following needs --auth-user, --auth-sender, --auth-command and --auth-origin")
+        if (a.leave or a.html or not re.fullmatch(r"[A-Za-z0-9._-]+", a.auth_user)
+                or "\n" in a.text or "\r" in a.text
+                or not (a.text == a.auth_command or a.text.startswith(a.auth_command + " "))):
+            p.error("authentication following needs a plain single-line command, its prefix, and a handle; not --leave")
+        if not https_origin(a.auth_origin):
+            p.error("--auth-origin must be an HTTPS origin without credentials")
+        parts = urlsplit(a.auth_origin)
+        if parts.path not in ("", "/") or parts.query or parts.fragment:
+            p.error("--auth-origin must not contain a path, query or fragment")
     if a.user_id and not a.dm_id:
         p.error("--user-id needs --dm-id, the DM conversation ID that proves the destination")
     if a.channel_id and a.dm_id:
@@ -692,7 +837,7 @@ def deliver(a, pid, focus, target, html) -> int:
     label = f"Message to {a.name}"
 
     def is_destination(title):
-        return title.startswith(f"{a.name} (") and f" - {a.workspace} - " in title
+        return is_destination_title(title, a.name, a.workspace)
 
     win = box = None
     title = ""
@@ -747,6 +892,12 @@ def deliver(a, pid, focus, target, html) -> int:
     if original.strip():
         print(f"composer already holds a draft; leaving it untouched: {original!r}", file=sys.stderr)
         return 4
+    auth_list = auth_baseline = None
+    if a.auth_origin:
+        auth_list, auth_baseline = auth_message_list(win, attr)
+        if auth_list is None or open_conversation(win, attr, part=1) != a.team:
+            print("cannot arm authentication watcher in this workspace/message list; nothing staged", file=sys.stderr)
+            return 3
 
     def restore() -> bool:
         AXUIElementSetAttributeValue(box, "AXValue", original)
@@ -828,10 +979,43 @@ def deliver(a, pid, focus, target, html) -> int:
             return 7
         print("Send button disappeared after staging; composer restored", file=sys.stderr)
         return 3
+    auth_deadline = time.monotonic() + 15
     AXUIElementPerformAction(send, "AXPress")
-    time.sleep(2)
+    if a.auth_origin:
+        clear_deadline = time.monotonic() + 2
+        while time.monotonic() < clear_deadline:
+            err, value = AXUIElementCopyAttributeValue(box, "AXValue", None)
+            if err == 0 and isinstance(value, str) and not value.strip():
+                break
+            time.sleep(0.1)
+    else:
+        time.sleep(2)
     code, message = after_send(*AXUIElementCopyAttributeValue(box, "AXValue", None))
     print(message, file=sys.stderr if code else sys.stdout)
+    if code == 0 and a.auth_origin:
+        def timed_attr(node, name):
+            if time.monotonic() >= auth_deadline:
+                raise TimeoutError("authentication deadline reached")
+            return attr(node, name)
+
+        def records():
+            result = []
+            for row in timed_attr(auth_list, "AXChildren") or []:
+                key = message_key(row, timed_attr)
+                if key is not None and key > auth_baseline:
+                    result.append((key, auth_record(row, timed_attr)))
+            return result
+
+        result = follow_auth(
+            records,
+            lambda: (open_conversation(win, timed_attr) == target
+                     and open_conversation(win, timed_attr, part=1) == a.team),
+            lambda url, remaining: subprocess.run(
+                ["open", "-g", url], check=True, capture_output=True, timeout=min(2, remaining)),
+            text=a.text, user=a.auth_user, sender=a.auth_sender, command=a.auth_command,
+            origin=a.auth_origin, deadline=auth_deadline)
+        print("auth:", result)
+        return 0 if result.startswith("opened one matching link;") else 9
     return code
 
 

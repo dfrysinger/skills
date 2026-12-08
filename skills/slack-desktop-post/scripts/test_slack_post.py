@@ -4,6 +4,7 @@ import io
 import sys
 import time
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 from slack_post import (RAW_TOKEN, composer_text, after_send, conversation_from_url, join_via_command, main, normalize,
@@ -35,16 +36,183 @@ class RawTokenTest(unittest.TestCase):
 
 
 class Node:
-    def __init__(self, role, desc="", children=(), url=None, dom=None, value=None):
+    def __init__(self, role, desc="", children=(), url=None, dom=None, value=None, title=""):
         self.role, self.desc, self.children, self.parent, self.url = role, desc, list(children), None, url
         self.dom, self.value = dom, value
+        self.title = title
         for c in self.children:
             c.parent = self
 
 
 def fake_attr(e, name):
     return {"AXRole": e.role, "AXDescription": e.desc, "AXChildren": e.children, "AXParent": e.parent,
-            "AXURL": e.url, "AXDOMIdentifier": e.dom, "AXValue": e.value}[name]
+            "AXURL": e.url, "AXDOMIdentifier": e.dom, "AXValue": e.value, "AXTitle": e.title}[name]
+
+
+class AuthFollowTest(unittest.TestCase):
+    text = ".access me for staging"
+    origin = "https://auth.example.com"
+    link = origin + "/challenge?value=synthetic"
+
+    def reply(self, key="3.000001", user="tester", sender="Helper", link=None, app=True):
+        return Node("AXGroup", dom="message-list_" + key, children=[
+            Node("AXButton", title=sender),
+            Node("AXStaticText", value="APP" if app else ""),
+            Node("AXGroup", children=[
+                Node("AXLink", title="@" + user, url="https://example.slack.com/team/U1"),
+                Node("AXStaticText", value=" authentication required for "),
+                Node("AXStaticText", value=".access me"),
+                Node("AXLink", title="challenge", url=link or self.link)])])
+
+    def records(self, reply=None):
+        request = Node("AXGroup", children=[Node("AXStaticText", value=self.text)])
+        return [((2, 1), slack_post.auth_record(request, fake_attr)),
+                ((3, 1), slack_post.auth_record(reply or self.reply(), fake_attr))]
+
+    def follow(self, records, still_there=lambda: True, opener=None):
+        now = [0]
+        self.opened = opener or mock.Mock()
+
+        def pause(seconds):
+            now[0] += seconds
+
+        return slack_post.follow_auth(
+            lambda: records, still_there, self.opened, text=self.text,
+            user="tester", sender="Helper", command=".access me", origin=self.origin,
+            deadline=1, clock=lambda: now[0], pause=pause)
+
+    def test_split_reply_fields_open_one_link_without_waiting(self):
+        self.assertTrue(self.follow(self.records()).startswith("opened one"))
+        self.opened.assert_called_once_with(self.link, 1)
+
+    def test_complete_command_equal_to_echo_is_not_a_duplicate_request(self):
+        self.text = ".access me"
+        self.assertTrue(self.follow(self.records()).startswith("opened one"))
+        self.opened.assert_called_once()
+        records = self.records()
+        self.assertIn("ambiguous", self.follow(records + [records[0]]))
+        self.opened.assert_not_called()
+
+    def test_unrelated_recipient_sender_service_and_missing_badge_are_ignored(self):
+        for reply in (self.reply(user="other"), self.reply(sender="Other"),
+                      self.reply(link="https://other.example.com/challenge"), self.reply(app=False)):
+            with self.subTest(reply=reply):
+                self.assertIn("deadline reached", self.follow(self.records(reply)))
+                self.opened.assert_not_called()
+
+    def test_app_word_outside_the_sender_header_is_not_a_badge(self):
+        spoof = Node("AXGroup", dom="message-list_3.000001", children=[
+            Node("AXButton", title="Helper"),
+            Node("AXLink", title="5:01 PM", url="https://example.slack.com/archives/C1/p1"),
+            Node("AXGroup", children=[
+                Node("AXStaticText", value="APP"),
+                Node("AXLink", title="@tester", url="https://example.slack.com/team/U1"),
+                Node("AXStaticText", value=" authentication required for "),
+                Node("AXStaticText", value=".access me"),
+                Node("AXLink", title="challenge", url=self.link)])])
+        self.assertIn("deadline reached", self.follow(self.records(spoof)))
+        self.opened.assert_not_called()
+
+    def test_missing_request_wrong_command_and_pre_request_reply_do_not_open(self):
+        cases = [self.records()[1:], list(reversed(self.records()))]
+        cases[1][0] = ((1, 1), cases[1][0][1])
+        wrong_command = self.records()
+        wrong_command[1][1]["texts"].remove(".access me")
+        cases.append(wrong_command)
+        for records in cases:
+            with self.subTest(records=records):
+                self.assertIn("deadline reached", self.follow(records))
+                self.opened.assert_not_called()
+
+    def test_ambiguous_request_reply_or_links_refuse_without_opening(self):
+        records = self.records()
+        multiple_links = self.records()
+        multiple_links[1][1]["links"].append(self.origin + "/another")
+        for case in (records + [records[0]], records + [records[1]], multiple_links):
+            self.assertIn("ambiguous", self.follow(case))
+            self.opened.assert_not_called()
+
+    def test_destination_change_before_or_after_read_refuses(self):
+        for values in ([False], [True, False]):
+            self.assertIn("destination changed", self.follow(self.records(), mock.Mock(side_effect=values)))
+            self.opened.assert_not_called()
+
+    def test_launcher_failure_is_redacted_and_not_retried(self):
+        error = slack_post.subprocess.CalledProcessError(1, ["open", self.link])
+        result = self.follow(self.records(), opener=mock.Mock(side_effect=error))
+        self.assertNotIn(self.link, result)
+        self.assertIn("launch failed", result)
+        self.opened.assert_called_once()
+
+    def test_read_exhausting_deadline_never_opens(self):
+        opened = mock.Mock()
+        result = slack_post.follow_auth(
+            lambda: self.records(), lambda: True, opened, text=self.text,
+            user="tester", sender="Helper", command=".access me", origin=self.origin,
+            deadline=1, clock=mock.Mock(side_effect=[0, 2]))
+        self.assertIn("deadline", result)
+        opened.assert_not_called()
+
+    def test_unsafe_urls_are_not_authentication_links(self):
+        for url in ("http://auth.example.com/x", "https://auth.example.com.evil/x",
+                    "https://auth.example.com@evil.example/x", "https://user@auth.example.com/x",
+                    "https://auth.example.com:bad/x", "https://auth.example.com\\@evil.example/x",
+                    " https://auth.example.com/x", "https://auth.example.com/\nx",
+                    "javascript:alert(1)", "https://auth.example.com:444/x",
+                    "https://auth.example.com:0/x"):
+            with self.subTest(url=url):
+                self.follow(self.records(self.reply(link=url)))
+                self.opened.assert_not_called()
+
+    def test_deliver_arms_before_send_and_preserves_normal_modes(self):
+        for mode, auth in (("send", True), ("dry", True), ("send", False), ("dry", False), ("leave", False)):
+            with self.subTest(mode=mode, auth=auth):
+                old = Node("AXGroup", dom="message-list_1.000001",
+                           children=[Node("AXStaticText", value=self.text)])
+                messages = Node("AXList", children=[old])
+                box = Node("AXTextArea", "Message to team-chat", value="")
+                send = Node("AXButton", "Send now")
+                web = Node("AXWebArea", url="https://app.slack.com/client/T01/C01", children=[
+                    messages, Node("AXGroup", children=[box, send])])
+                win = Node("AXWindow", title="team-chat (Channel) - Acme - Slack", children=[web])
+                sent = []
+
+                def copy(node, key, unused):
+                    return 0, [win] if key == "AXWindows" else fake_attr(node, key)
+
+                def perform(node, action):
+                    self.assertIs(node, send)
+                    sent.append(box.value)
+                    box.value = ""
+                    messages.children.extend([
+                        Node("AXGroup", dom="message-list_2.000001",
+                             children=[Node("AXStaticText", value=self.text)]), self.reply()])
+                    return 0
+
+                ax = SimpleNamespace(
+                    AXUIElementCreateApplication=lambda pid: None, AXUIElementCopyAttributeValue=copy,
+                    AXUIElementPerformAction=perform,
+                    AXUIElementSetAttributeValue=lambda n, k, v: setattr(n, "value", v))
+                args = SimpleNamespace(team="T01", workspace="Acme", name="team-chat", text=self.text,
+                                       send=mode == "send", leave=mode == "leave", join=False,
+                                       auth_origin=self.origin if auth else None, auth_user="tester",
+                                       auth_sender="Helper", auth_command=".access me")
+                focus = SimpleNamespace(hand_back=lambda **kwargs: None)
+                with mock.patch.dict(sys.modules, {"ApplicationServices": ax}), \
+                        mock.patch.object(slack_post.time, "sleep"), \
+                        mock.patch.object(slack_post.subprocess, "run") as opened, \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(slack_post.deliver(args, 1, focus, "C01", None), 0)
+                self.assertEqual(sent, [self.text] if mode == "send" else [])
+                self.assertEqual(opened.call_count, int(auth and mode == "send"))
+                self.assertEqual(box.value, self.text if mode == "leave" else "")
+
+    def test_message_list_baseline_ignores_spacer_and_rejects_multiple_lists(self):
+        messages = Node("AXList", children=[self.reply("1.000001"),
+                                           Node("AXGroup", dom="message-list_bottomSpacer")])
+        self.assertEqual(slack_post.auth_message_list(messages, fake_attr), (messages, (1, 1)))
+        self.assertEqual(slack_post.auth_message_list(
+            Node("AXGroup", children=[messages, messages]), fake_attr), (None, None))
 
 
 class SendButtonTest(unittest.TestCase):
@@ -62,6 +230,17 @@ class SendButtonTest(unittest.TestCase):
 
 
 class ConversationTest(unittest.TestCase):
+    def test_title_accepts_only_the_optional_unread_prefix(self):
+        for prefix in ("", "* "):
+            with self.subTest(prefix=prefix):
+                self.assertTrue(slack_post.is_destination_title(
+                    prefix + "team-chat (Channel) - Acme - 3 new items - Slack", "team-chat", "Acme"))
+        for title in ("** team-chat (Channel) - Acme - 3 new items - Slack",
+                      "* other (Channel) - Acme - 3 new items - Slack",
+                      "* team-chat (Channel) - Other - 3 new items - Slack"):
+            with self.subTest(title=title):
+                self.assertFalse(slack_post.is_destination_title(title, "team-chat", "Acme"))
+
     def test_reads_conversation_id_from_client_url(self):
         self.assertEqual(conversation_from_url("https://app.slack.com/client/T0123456789/D0123456789"), "D0123456789")
         self.assertEqual(conversation_from_url("https://app.slack.com/client/T01/C0123456789/thread/C0123456789-1.2"),
@@ -390,6 +569,20 @@ class JoinTest(unittest.TestCase):
 
 
 class UsageTest(unittest.TestCase):
+    def test_auth_options_are_validated_before_touching_slack(self):
+        auth = ["--auth-user", "tester", "--auth-sender", "Helper",
+                "--auth-command", ".access me", "--auth-origin", "https://auth.example.com"]
+        for extra in (auth[:2], auth + ["--leave"], auth + ["--html", "missing.html"],
+                      auth[:-1] + ["https://auth.example.com/path"],
+                      auth[:-1] + ["https://user@auth.example.com"]):
+            with self.subTest(extra=extra), mock.patch.object(slack_post, "lock_state") as lock:
+                sys.argv = ["slack_post.py", "--team", "T01", "--workspace", "Acme", "--channel-id", "C01",
+                            "--name", "team-chat", "--text", ".access me for staging", *extra]
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
+                    main()
+                self.assertEqual(cm.exception.code, 64)
+                lock.assert_not_called()
+
     def test_bad_arguments_exit_64_not_the_locked_code(self):
         sys.argv = ["slack_post.py", "--team", "E1"]
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:

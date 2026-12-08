@@ -5,7 +5,7 @@ description: Drafts or posts a Slack message through the macOS desktop app in th
 
 # slack-desktop-post
 
-`scripts/slack_post.py` drives Slack's composer through macOS Accessibility. It keeps the user's frontmost app in front and never moves the pointer, so their typing stays where it was going. Messages to people end as a **handoff**: `--leave` puts the verified draft in the channel's message box and the user edits and sends it there, which is faster than revising wording in chat. Commands to bots are a **two-phase send**: a dry run stages and verifies the text and then restores the composer; the same command with `--send` posts it. Slack is the source of truth: a post or draft counts only after a screenshot shows it rendered.
+`scripts/slack_post.py` drives Slack's composer through macOS Accessibility. It keeps the user's frontmost app in front and never moves the pointer, so their typing stays where it was going. Messages to people normally end as a **handoff**: `--leave` puts the verified draft in the channel's message box and the user edits and sends it there, which is faster than revising wording in chat. A current request or recorded standing grant may instead authorize `--send` for its exact message class. Commands to bots are a **two-phase send**: a dry run stages and verifies the text and then restores the composer; the same command with `--send` posts it. Slack is the source of truth: a post or draft counts only after a screenshot shows it rendered.
 
 ## Setup
 
@@ -19,8 +19,8 @@ description: Drafts or posts a Slack message through the macOS desktop app in th
 ## Steps
 
 1. **Confirm the grant.** There are two kinds of message:
-   - **To bots:** only the chatops commands the user has granted (for example a staging deploy, or unlocking a lock your own deploy took), plus tests to the self-DM. Record each grant in the channel book. Production deploys and other people's locks need the user each time.
-   - **To people:** only when the user asks for a message. Default to the handoff (step 5). Use `--send` only when the user explicitly asks you to post exact text they approved in this conversation.
+   - **To bots:** only the chatops commands the user has granted, plus tests to the self-DM. Environment unlocks have a standing grant: use them promptly when no live operation needs the lock or work is waiting on human intervention. Verify that another owner's operation is idle, abandoned or handed off before unlocking it. Record grants in the channel book. Production deploys and actions that interrupt another owner's active lock need the user each time.
+   - **To people:** only under an explicit task-specific or standing grant. Record standing grants and their exact message class in the channel book. Default to the handoff (step 5). Use `--send` only when the current request or recorded standing grant authorizes sending that message class.
 
    Done when you can name which grant covers this message.
 2. **Pick the destination** from the channel book by ID, never by typing a name in Slack's switcher. For a DM you also need `--dm-id`, the DM's own conversation ID (`D…`): display names are not unique, so the script checks this ID, not the name. If the channel book lacks it, read the DM once by user ID (for example `slack_read_channel` with the user ID shows `Channel: DM (D…)`) and save it to the channel book. If the channel book marks a channel the user approved but hasn't joined, add `--join`: when the channel has no sidebar row, the script sends `/join #<name>` from whatever conversation is open, so Slack switches to it without coming forward. Joining is visible to the channel's members ("<user> joined"), so use `--join` only for channels the user approved posting to. `/join` finds the channel by name in the workspace Slack is showing, so `--name` must be the channel's current exact name: confirm it against the ID with `slack_search_channels` first. The script runs `/join` only when Slack's window shows `--workspace` and its page URL shows the `--team` ID, and otherwise uses the deep link. Done when you have `--team`, `--workspace`, `--channel-id` or `--user-id` with `--dm-id`, and the composer `--name` (channel name without `#`, or the DM person's display name).
@@ -28,10 +28,20 @@ description: Drafts or posts a Slack message through the macOS desktop app in th
 4. **Dry run** with neither `--send` nor `--leave`. Done at exit 0 with `staged:` showing the right window and text.
 5. **Hand off or send.**
    - **Handoff (default for people):** the same arguments plus `--leave`. Done at exit 0 (`left:`). Then take a screenshot (step 7) to confirm the draft is in the right channel, tell the user it is ready there and show the text in chat too. Skip step 6; the user's send is the post.
-   - **Send (bots, or an explicit request to post):** the same arguments plus `--send`. Done at exit 0 (`composer cleared`).
+   - **Send (bots, an explicit request to post, or a message class authorized for sending by a recorded standing grant):** the same arguments plus `--send`. Done at exit 0 (`composer cleared`).
+   - **Short-lived authentication links:** when the grant covers opening the bot's link, add all four `--auth-*` arguments below to both the dry run and send. Use the private channel book's verified recipient, bot, command fragment and service origin. Have only one request outstanding for that user and command fragment. The script locates the message list before Send, then watches it in the same process for up to 15 seconds from Send, opening at most one matching fresh HTTPS link in the existing browser. It requires the posted command, a later reply with the expected bot name and APP badge, exact recipient mention and command fragment, and exact HTTPS origin. A dry run opens nothing.
+   - Handle this link **before** channel read-back, screenshots or another model turn: those can outlast a short-lived challenge. The 15-second watch is a local deadline, not a claim about the service's expiry time. An ambiguous reply, changed destination, timeout or browser-launch failure stops following without resending the command (exit 9).
+   - Inspect the resulting browser page and bot response before claiming authentication succeeded. Reuse the signed-in browser; opening may complete authentication without user input. If password, MFA, account selection or other protected input is actually required, show the ready prompt and hand only that input to the user. Never extract cookies/tokens or enter protected input. Keep challenge URLs out of the task record, and out of every log and capture while they are usable; retain a redacted success or pending result instead. For this send, read back or capture Slack (step 6, step 7, or exit 6's screenshot) only after the challenge can no longer be used: the bot or browser shows it was consumed, or the expiry recorded for that service in the channel book has passed. Until then, the script's redacted status is the only record; the bot's result replaces step 7's screenshot.
 6. **Prove it landed once, in the right place.** Read the channel back (for example `slack_read_channel` with `oldest` set just before the send; index lag can be 30+ seconds) and confirm the message appears exactly once. If it is missing, wait and read again; resend only after a screenshot also shows it absent. Bots usually reply in a thread; read it with `slack_read_thread`.
 7. **Prove it rendered.** Run `../macos-background-app-control/scripts/capture_app.sh "Slack" /tmp/bgctl/post.png`, crop with PIL, and view it. Mentions must be highlighted names, links blue, emoji images. A read-back is not enough: it can show `<@U…|handle>` even when Slack rendered literal text. Done when the screenshot shows the message or draft as intended.
 8. **Log it** where the task keeps its record, with the time, channel and message timestamp.
+9. **Monitor replies after a send.** Reuse an existing watcher for the same conversation and task, or create one with the host's recurring scheduler (Copilot CLI: `manage_schedule`). Start with a read immediately, then poll every 10 minutes for up to 24 hours unless the task sets another cadence or deadline. A draft alone does not start a watcher; after a user-sent handoff is confirmed, use its actual message timestamp.
+   - Watch the sent message's thread even when its parent is old, plus task-related channel replies. Follow a move to a verified DM or another thread when the conversation establishes it, and record those destinations.
+   - Persist the schedule ID, conversation and parent timestamps, per-conversation progress, pending artifacts and stop condition beside the task record. Read all reply pages; deduplicate by conversation/message timestamp and attachment ID. Advance progress only after recording what was processed; retain unread or inaccessible artifacts as pending.
+   - Read new replies and linked artifacts, report meaningful changes, and continue work covered by the existing task grant. A watcher grants no human replies, reminders, setup execution or infrastructure changes.
+   - Stop the watcher when the requested response and artifacts are processed with no response still outstanding, the user cancels, or the deadline passes. Record unresolved items on expiry. An acknowledgment alone does not resolve a pending artifact request.
+
+   Done when the scheduler confirms a persisted watcher and its ID is logged, or the immediate read satisfies the stop condition. If scheduling or read access is unavailable, state that monitoring is not active and record the missing capability instead of promising to watch.
 
 ## Usage
 
@@ -42,6 +52,20 @@ description: Drafts or posts a Slack message through the macOS desktop app in th
 ```
 
 For a DM, replace `--channel-id …` with `--user-id U0123456789 --dm-id D0123456789`.
+
+For an authorized single-line bot command, add:
+
+```sh
+--auth-user example-user --auth-sender ExampleBot \
+  --auth-command ".access me" --auth-origin https://auth.example.com
+```
+
+These are illustrative values. `--auth-command` is the exact prefix the bot echoes
+after `authentication required for`, not necessarily the complete posted command.
+This watcher supports that reply format in the main message list, not threads or
+arbitrary login messages. Bot names are UI labels, not verified account IDs; use
+the known bot and service in a trusted conversation. `--html` and `--leave` are
+not supported with authentication following.
 
 ## Exit codes
 
@@ -55,6 +79,7 @@ For a DM, replace `--channel-id …` with `--user-id U0123456789 --dm-id D012345
 | 6 | Send state unknown: Send pressed but the composer did not clear or could not be read, or keys were pressed while staging and the text didn't match (Enter in Slack may have sent it; the composer is left as is, since the user may have typed in it) | Take a screenshot before anything else. Never resend until it proves the post is missing. If staged text is still in the box, show the user; never send or clear it yourself |
 | 7 | A check failed and the composer could not be restored, so staged text (or `--join`'s command) may remain | Take a screenshot. If the text is there, show the user and ask them to clear it; never send it |
 | 8 | No 15 s pause in typing within 5 minutes, or the typing listener couldn't start, so Slack was not brought forward (`--html` paste or deep-link fallback) | If the deep link was needed, the conversation isn't in the user's sidebar: ask the user to join it or add it to the sidebar (Slack usually shows a Join button instead of a message box until they do), not to open it each time. For a channel the user approved, `--join` joins it without bringing Slack forward. Otherwise retry later or use markup mode. If the listener failed, allow input monitoring for the terminal |
+| 9 | Composer cleared after Send, but the authentication link was not opened or browser launch could not be confirmed | Read the existing request and browser result. Do not resend automatically or assume login failed |
 | 64 | Usage error, or a raw `<@…>`/`<#…>`/`<!here>` token | Fix the arguments; use `@handle` |
 
 ## Behaviour notes
