@@ -226,7 +226,8 @@ permission to request a person's review.
    absent. If already assigned but the current head lacks approval, remove
    and re-add that assignment once for that head, preserving other assignees
    and review requests. Reserve either operation in the baton before mutation;
-   verify its resulting assignment, any removal and the unchanged head. On a
+   verify its resulting assignment, any removal and the unchanged head. If the
+   head moved during the mutation, record the attempt against both heads. On a
    partial or ambiguous mutation, record the observed state and stop automatic
    replay.
 3. Observe through one bounded window recorded in the charter, allowing for
