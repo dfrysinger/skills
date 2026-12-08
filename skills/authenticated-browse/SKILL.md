@@ -7,8 +7,8 @@ description: Read websites that need a login. Use when a URL is behind SSO/MFA/a
 
 A two-phase protocol for letting the user hand off an authenticated browser session to the agent.
 
-1. **Auth phase (user-interactive):** A real Chromium window opens with a persistent profile. The user completes any SSO / MFA / device-trust flow manually and navigates to anything else they want the agent to be able to see. When they close the window, cookies and local storage are persisted to disk.
-2. **Browse phase (agent-driven):** The agent re-opens the same profile *headlessly* and fetches rendered text, HTML, links, screenshots, or evaluates JS in page context - all as the logged-in user.
+1. **Auth phase (user-interactive):** A real Chromium window opens with a persistent profile. The user completes any SSO / MFA / device-trust flow manually and navigates to the target page. The agent owns browser cleanup.
+2. **Browse phase (agent-driven):** Follow the domain/task workflow: reopen the saved profile when authentication survives closure, or finish required reads in the authenticated window before closing it when supported browser tooling allows that.
 
 The profile is reusable across sessions until cookies expire or the user runs `purge`.
 
@@ -85,6 +85,29 @@ The protocol that follows is for the branch where a person asked you to go look 
 
 ## Protocol
 
+### Browser lifecycle belongs to the agents
+
+Agents may open and gracefully close agent-owned browsers without asking for
+permission again. The user owns protected input, not browser cleanup. Keep the
+window available while SSO, MFA, device trust or requested navigation is pending.
+Once the user confirms completion, or the intended authenticated target is
+clearly established with no protected input pending, complete any required
+same-window reads and then close the browser. Any agent may finish this recorded
+handoff; do not ask the user to close the window.
+
+Record the profile and helper/browser process or window identity at launch.
+Before closing, verify that exact agent-owned instance, then use context close
+or the platform's graceful quit. On macOS,
+`NSRunningApplication(processIdentifier: browserPID).terminate()` closes a
+verified browser instance without quitting the user's ordinary browser.
+Preserve other active browser work and never remove a live profile lock to
+bypass its owner.
+
+**Complete when:** authenticated task results are captured through the selected
+workflow, the browser/helper exits and the profile lock is released. A reopened
+profile needs a fresh authenticated-content check. Closure alone does not prove
+login persisted. A busy profile is not evidence of failed sign-in.
+
 ### Step 1 - Confirm intent and gather inputs
 
 You need two things before touching the browser:
@@ -94,6 +117,11 @@ You need two things before touching the browser:
 
 When the request or the calling skill already supplies both, proceed. When either is missing, ask for it in plain prose as part of your reply and wait for the next turn.
 
+Before choosing the auth/browse sequence, read
+[`references/domain-workflows.md`](references/domain-workflows.md) and the
+matching private domain/task notes. Record newly observed limitations there;
+notes guide the workflow but do not establish current authentication.
+
 **Profile name is optional.** A shared `default` profile is used if none is given, which keeps the UX clean for one-off browses. Only ask the user for a profile name if any of these apply:
 
 - They explicitly want isolation from other sites they've logged into before
@@ -102,7 +130,7 @@ When the request or the calling skill already supplies both, proceed. When eithe
 
 If you do ask, suggest a slug derived from the URL hostname (e.g. `corp-wiki`, `vendor-portal`). Allowed chars: letters, digits, `.`, `-`, `_`.
 
-Show the user the cache directory path (`~/.cache/copilot-skills/authenticated-browse/profiles/<profile>/`) and note that closing the browser saves the session.
+Show the user the cache directory path (`~/.cache/copilot-skills/authenticated-browse/profiles/<profile>/`). Explain any known same-window requirement before asking them to complete protected input.
 
 ### Step 2 - Auth phase (blocking, interactive)
 
@@ -123,7 +151,13 @@ bash "$PW" auth <profile> <url>
 bash "$PW" auth <url>
 ```
 
-This blocks until the user closes the browser window. In Copilot CLI, run it with a long `initial_wait` (e.g. 600s) and be ready to read remaining output via `read_bash` if the user takes longer. **Do not** background-detach this; the user needs the foreground window and the agent needs the exit signal.
+The command runs until the browser closes. Start it in attached async mode (Copilot CLI: `mode: "async"` without `detach`) and end your turn after asking the user to sign in, so their completion message reaches you while the window is open. Then follow the selected domain/task workflow and browser-lifecycle rule, close the verified browser, and read the exit line with `read_bash`. The user may also close it themselves. **Do not** detach it; the agent needs the exit signal.
+
+The helper's close-and-fetch sequence below supports persistent handoff only.
+For a same-window workflow, use tooling that can read the authenticated window
+after protected input is finished. The helper does not provide that capability;
+do not run a second helper against its held profile or invent a supported mode.
+Record the limitation if suitable browser tooling is unavailable.
 
 On exit, the command prints a single JSON line on stdout: `{"profile":"...","profile_dir":"...","last_url":"..."}`. Use `last_url` as a strong hint for where the user wants you to start browsing - they likely navigated to it deliberately.
 
@@ -179,9 +213,9 @@ Do not delete the profile automatically - re-auth is annoying. Only purge when t
 
 - **`node` or `npm` not on PATH** - wrapper exits with code 127 and a clear message. Tell the user to install Node 18+.
 - **First-run install fails** - usually a corporate proxy blocking npm or Playwright's browser download. Surface the stderr verbatim to the user; suggest `HTTP_PROXY` / `HTTPS_PROXY` env vars or `npm config set registry`.
-- **`fetch` returns the login page after a previously-good `auth`** - cookies expired, or the site uses `sessionStorage` (which does **not** persist across browser close - only cookies, localStorage, IndexedDB, and service workers do). Re-run `auth`. If the site relies on `sessionStorage`, every browse session needs a fresh interactive auth.
-- **Headless `fetch` redirects to login but headed `auth` worked fine** - some SSO / device-trust / bot-detection systems treat headless Chromium differently from headed. Workaround: rerun `auth` against the target page, navigate to it manually so it's the `last_url`, then immediately fetch. If that still fails, the site is incompatible with this skill in headless mode.
-- **`Profile "..." is already in use by another command`** - wrapper exits with code 75. A previous `auth` or `fetch` against the same profile is still running. Wait for it to finish, or use a different profile name.
+- **`fetch` returns the login page after a previously-good `auth`** - record the actual result in the domain/task notes. Expiry, window-bound storage and headed/headless differences are distinct possibilities, not proof that the user failed to sign in. Select the appropriate recorded workflow; do not repeat unchanged close-and-fetch attempts.
+- **Headless `fetch` redirects to login but headed `auth` worked fine** - record that mode boundary and consult the same-window workflow. Keep required reads in the authenticated window when supported; otherwise state the tooling limitation instead of another login loop.
+- **`Profile "..." is already in use by another command`** - wrapper exits with code 75. Identify the owner. Finish a completed agent-owned auth handoff using the browser-lifecycle rule above; wait if protected input or another owner's operation is still active. Do not switch profiles merely to bypass that lock.
 - **Page requires a click-through (e.g. "I trust this device") before content loads** - the `auth` step is exactly where the user handles this. If `fetch` later still hits an interstitial, re-run `auth` and have the user dismiss it.
 - **Site uses a non-standard browser fingerprint check** - Playwright's Chromium is close to real Chrome but not identical. Most enterprise SSO works; some bot-detection-heavy sites won't. If it doesn't work, this skill can't fix it.
 
