@@ -39,8 +39,23 @@ security review.
 Resolve the highest-numbered available model in each family at session start.
 Prefer Terra for routine cost and latency. Sol and Luna are valid fallbacks;
 exclude only mini and codex variants. The scope and execution budgets, not the
-GPT tier, bound the review. Launch both reviewers with medium reasoning effort
-and default context. They run in parallel and receive the same scope contract.
+GPT tier, bound the review.
+
+Every dual review uses this pair, whether the user invokes it or another
+skill requires it. Choosing each slot's model is this skill's job, so pass each
+resolved model ID explicitly in its dispatch and start the review immediately.
+A dispatch that omits its model inherits the parent session's model, which
+collapses both slots into one family.
+
+An explicit user model choice or host policy takes precedence. If either blocks
+the pair, report the concrete restriction once and keep any completed eligible
+review.
+
+Launch both reviewers with medium reasoning effort and default context. They
+run in parallel and receive the same scope contract. Confirm each reviewer's
+family from host dispatch or execution metadata, not reviewer self-labels. If a
+slot ran on the wrong family, keep the eligible completed review and rerun only
+that slot with its resolved model.
 
 If one reviewer fails, retry it once. If the retry fails, stop and report the
 dual review as incomplete. Never call a single-family result a dual review.
@@ -53,7 +68,7 @@ session start and use its row.
 
 | Host | Slot A (Claude) | Slot B (GPT) |
 |---|---|---|
-| Copilot CLI | `code-review` agent, `background` | `code-review` agent, `background` |
+| Copilot CLI | `code-review` agent, `model: <resolved Opus ID>`, `background` | `code-review` agent, `model: <resolved GPT ID>`, `background` |
 | Claude Code | `Agent` tool, model `opus`, background | `codex exec -m <model> --sandbox read-only`, or the `codex` plugin's `codex-companion.mjs task --model <model> --effort medium` |
 | Codex CLI | `claude -p --model <model>` | native subagent, `background` |
 | OpenCode | `claude -p --model <model>` | `codex exec -m <model> --sandbox read-only` |
