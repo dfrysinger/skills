@@ -106,7 +106,8 @@ async function cmdAuth(profile, url) {
   console.error('[authenticated-browse] Complete any login / MFA / SSO in the visible window.');
   console.error('[authenticated-browse] You may navigate to additional pages you want the agent');
   console.error('[authenticated-browse] to be able to see - cookies and storage will be saved.');
-  console.error('[authenticated-browse] When you are done, CLOSE the browser window to finish.');
+  console.error('[authenticated-browse] When sign-in and navigation are done, tell the agent.');
+  console.error('[authenticated-browse] The agent will close this browser; you may also close it yourself.');
   console.error('[authenticated-browse] ============================================================');
   console.error('');
 
