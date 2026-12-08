@@ -1,9 +1,13 @@
 ---
 name: design-doc
-description: Write and review the durable work order for a systemic or critical change before code exists. Use when asked for a design or architecture document for work that alters shared state, persistence, a public contract, cross-component architecture, security, or a fail-closed boundary, or when `development-loop` triages work as more than bounded. Send bounded fixes and small features to `development-loop`.
+description: Write and review the durable implementation work order for a systemic or critical change before code exists. Use when an implementation design alters shared state, persistence, a public contract, cross-component architecture, security, or a fail-closed boundary, or when `development-loop` triages work as more than bounded. For an architecture decision record (ADR), use `adr` instead. Send bounded fixes and small features to `development-loop`.
 ---
 
 # design-doc
+
+For an ADR, use `adr`: a diagram-led decision record with short numbered
+explanations. This skill produces a separate implementation work order, not
+the ADR's format or a prerequisite for writing one.
 
 A design document is a **work order**: it says what to build without the
 conversation that produced it. Someone who was not in the room — a future

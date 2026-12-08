@@ -1,0 +1,115 @@
+---
+name: adr
+description: Diagram-led ADRs. Use when writing or revising an architecture decision record (ADR), including condensing a design write-up into a short visual decision record.
+---
+
+# adr
+
+Record one decision, not a work order. The hero is the diagram; the text explains
+its numbered parts. Aim for one page, or two when the diagram needs the space
+to stay readable.
+
+Use `explain` for prose and approval-status wording. Implementation plans belong
+in a separately requested `design-doc` work order. Producing that work order,
+starting implementation or running its review process is not part of writing
+an ADR.
+
+## 1. Find the precedent and the decision
+
+Read the repository's ADR instructions and the closest relevant **committed**
+ADR and diagram. Follow its naming, metadata and visual conventions; a dirty
+working copy is not evidence of the committed pattern. If there is no precedent,
+use the shape below.
+
+Establish the decision and the architecture it affects. Where a before state
+exists, verify it from source or evidence. A new feature may have no before
+state; show its proposed architecture rather than inventing a baseline.
+Distinguish selected or proposed behavior from deployed behavior, and keep the
+decision's approval status accurate.
+
+**Complete when:** one decision and the known current/proposed states are
+explicit, with uncertain facts marked rather than invented.
+
+## 2. Draw the decision
+
+Make the diagram first. Choose the form that best explains the decision:
+
+- **Changing an existing architecture:** default to **Before** and **After**
+  side by side. Align matched parts and connect them left to right with dotted
+  correspondence lines, distinct from solid execution arrows. Leave a gap on
+  the right for removals and on the left for additions. Label moves or splits;
+  connect only genuine matches.
+- **A new feature with no before:** show the proposed architecture alone.
+  An empty Before column adds nothing.
+- **Another view explains it better:** use a sequence, component, deployment,
+  state or other suitable diagram. The comparison layout is a default, not a
+  restriction; use correspondence lines and gaps only where they make sense.
+
+Align vocabulary across matched parts and repeated jobs, especially Before and
+After. Use the same terms, verbs and sentence patterns for equivalent concepts
+and actions; carry those terms into the numbered explanations. Preserve wording
+differences that reflect real changes in actors, responsibility, scope or behavior.
+
+Name the actual systems or behavior and label undeployed architecture
+**Proposed** or **Selected**, as appropriate. Keep unchanged actors as quiet,
+unnumbered context. Number the decision-relevant steps, components or
+interactions consecutively in reading order; those numbers become the prose
+headings. Show loops or failure branches when they change the decision's meaning.
+
+Reuse the repository's diagram format. Prefer SVG for editable, portable vector
+diagrams when no format is established. Keep labels readable at normal document
+width rather than shrinking a crowded flow to fit.
+
+**Complete when:** the diagram alone makes the decision visible and shows who
+does what. A comparison exposes its additions, removals and matches; a new
+feature needs no invented before. Every number identifies a prose explanation.
+
+## 3. Explain only the numbers
+
+Use this document shape:
+
+```markdown
+# <The decision in ordinary words>
+
+Status: <actual approval status>
+
+<Embed the decision diagram here.>
+
+## 1. <First numbered part or operation>
+
+<One short paragraph explaining this part.>
+
+## 2. <Next numbered part or operation>
+
+<One short paragraph explaining this part.>
+```
+
+Continue for every diagram number. Retain additional metadata only when the
+repository requires it or the reader needs it to identify the decision.
+
+Each paragraph adds the exact behavior or responsibility the diagram cannot
+carry legibly. Include a constraint, failure behavior or tradeoff where it
+changes that numbered part. Keep every sentence tied to the decision; put supporting
+detail behind a direct link only when needed. The body after the diagram is
+the numbered breakout, not additional context, alternatives, consequences,
+implementation plans, verification tables or Definition of Done sections.
+
+**Complete when:** every diagram number has exactly one matching heading and
+short paragraph, and every paragraph explains its numbered part.
+
+## 4. Check the finished page
+
+Render the diagram and inspect the complete image for clipped labels, ambiguous
+arrows and readable text. Read the ADR in its normal viewer, checking image
+links and the one-to-one match between diagram numbers and prose. Check
+the depicted architecture against the evidence and the decision's status.
+Compare matched labels for vocabulary drift.
+
+Target one readable page, allowing a second for the diagram. Cut unrelated
+material or separate independent decisions before reducing readability. Page
+count is a layout check, not a word-count claim.
+
+**Complete when:** the diagram and numbered breakout agree, the architecture
+and approval status are supported, and the complete ADR fits the intended
+one- or two-page reading experience. Present the ADR and any separate diagram
+path; stop at the decision record.

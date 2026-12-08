@@ -77,6 +77,7 @@ For cross-computer messaging setup, see the
 | --- | --- |
 | Explore how a project should solve a problem | [`scout`](./skills/scout/SKILL.md) |
 | Map implemented architecture or audit a call-flow diagram | [`arch-map`](./skills/arch-map/SKILL.md) |
+| Record one architecture decision with a numbered diagram | [`adr`](./skills/adr/SKILL.md) |
 | Design a systemic or high-risk change | [`design-doc`](./skills/design-doc/SKILL.md) |
 | Challenge whether a design's premises still justify its scope | [`constraint-challenge`](./skills/constraint-challenge/SKILL.md) |
 | Build, fix, and ship a change | [`development-loop`](./skills/development-loop/SKILL.md) |
