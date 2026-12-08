@@ -218,6 +218,35 @@ record `unknown`, request it once through the known route and advance other
 ready work; never guess a missing route. Close completed assignments and
 consume their evidence before successor integration.
 
+Treat shared environment locks as short leases for active operations. Acquire
+one immediately before the deployment, run or proof that needs it, and release
+it as soon as that operation ends or progress waits on human intervention.
+Unlocking a lock this run owns needs no user approval. Record the released
+state and reacquire later when the next operation is ready. Leave another
+owner's lock in place unless that owner explicitly hands it off.
+Treat a deployment response that claims a lock was retained as an observation,
+not proof of the live lease. Read authoritative inventory before acting. If it
+shows another owner, leave the lock alone. If it shows this run as owner and
+no live operation still needs it, unlock and verify release. If it shows no lock, record `never acquired` only
+when earlier evidence proves acquisition did not occur; otherwise record
+`acquisition unknown; currently unlocked`. Keep that separate from
+`acquired then released`, which starts lease-duration accounting.
+
+Treat an environment queue count as advisory unless the platform proves it
+reserves a specific lane. When every compatible lane is occupied, read the
+authoritative inventory and, under an explicit task-specific or standing
+outreach grant, ask the current owner for a heads-up when any suitable lane is
+done. The request creates no reservation: acquire a lane only after
+authoritative inventory shows it free or its owner explicitly hands it off. Without that grant, monitor for a confirmed free
+lane instead of sending a deployment behind another owner's active operation.
+Finish every deterministic prerequisite before acquiring the lane. While a
+lease is held, monitor its official coordination channel for waiting coworkers;
+for unattended work, use a temporary bounded monitor owned by the run's
+continuity process. Record each request, keep the active operation as short as
+possible, unlock and verify release before sending a granted availability
+notice, then stop the monitor. Notify every observed waiter without choosing
+the next owner unless the platform or an explicit handoff defines that order.
+
 Complete the audit when every ready scope has an owner, no writes overlap,
 completed handoffs are consumed, and serial work names its actual gate.
 

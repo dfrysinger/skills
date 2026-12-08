@@ -131,6 +131,37 @@ the test design, proof level, and any experimental-design challenge. Do not add
 infrastructure or external dependencies merely because the run is long or
 autonomous.
 
+Honor standing staging grants without asking again for each command or PR.
+Record the authorized repositories, environments, approver, supported trigger
+and send destinations in the private charter or operational book. Within that
+scope, perform staging deployments and staging-stamp requests autonomously;
+an explicit category-wide send grant also covers its individual commands.
+New PR heads still need actual approval, required CI and normal allocation,
+not renewed user permission for the same authorized action. Do not extend
+these grants to production, other approvers, role changes, secret writes or
+unrelated outreach.
+
+For a shared staging deployment, identify the compatible lane before asking
+for or taking one. Read authoritative inventory, distinguish application locks
+from global maintenance locks, and check every authorized compatible lane
+rather than waiting on a preferred lane by habit. Freeze the exact approved
+head, verify required CI, submit one deployment request, and verify the
+resulting deployment SHA and every required partition before running the
+cheapest representative canary. Prove the request actually routed through that
+deployment with run-correlated telemetry; a successful deploy alone is not
+runtime proof, and a secondary lane is not compatible merely because it is
+free. Hold the lane under `development-loop`'s environment-lock lease rule,
+releasing once the lane-dependent evidence is retained. Keep offline grading
+and report generation off the staging lease.
+
+Keep the staging stamp separate from any compliance-boundary approval the
+environment also requires. Record who owns each gate in the private charter;
+the staging reviewer and their automation may own only one. When the user owns
+the boundary approval, show them the exact approval link and ask them to
+complete it, rather than routing it to the staging reviewer. Resume only after
+the actual status succeeds on the intended head, then stop repeating the
+satisfied request.
+
 When a possible expansion appears, re-read the governing skill and plan. If
 their approved process permits it, follow that process and continue. If it does
 not, leave the expansion out, record it as an optional follow-up only when
@@ -177,6 +208,43 @@ permitted procedure having run. State the closure predicate before acting and
 verify it afterward. If the threshold or outcome remains unsatisfied, keep an
 explicit unresolved incident open and continue safe remediation, escalation,
 or one concrete authority request.
+
+## Automated staging approval
+
+When the user authorizes an existing staging-approval automation, record its
+repository, reviewer, supported trigger and scope in the private run charter.
+Use that route autonomously within the grant; a skill does not itself grant
+permission to request a person's review.
+
+1. Freeze the PR head and read its actual reviews, assignment and outstanding
+   requests. Reuse an eligible approval for that head. An older or dismissed
+   review does not qualify. Before either assignment branch, check the baton's
+   attempt records for this PR across all heads. Reconcile them read-only:
+   a reserved, unfinished or ambiguous attempt on any head permits no automatic
+   mutation; completed attempts are not repeated for the same head.
+2. If assignment is the verified trigger, assign the configured reviewer when
+   absent. If already assigned but the current head lacks approval, remove
+   and re-add that assignment once for that head, preserving other assignees
+   and review requests. Reserve either operation in the baton before mutation;
+   verify its resulting assignment, any removal and the unchanged head. If the
+   head moved during the mutation, record the attempt against both heads. On a
+   partial or ambiguous mutation, record the observed state and stop automatic
+   replay.
+3. Observe through one bounded window recorded in the charter, allowing for
+   asynchronous processing. Record event times and the resulting review.
+   A successful trigger request is not approval; a quiet window leaves the
+   automation outcome unknown. Recurring reminders consume that result rather
+   than repeating the cycle. Test a different trigger only under an explicit
+   grant covering that test.
+4. Accept only the configured reviewer's eligible `APPROVED` review for the
+   frozen head. Source movement reopens approval and needs its own recorded
+   cycle within the grant. Continue through normal required consumers,
+   allocation, artifact and rollback checks; a staging stamp is neither merge
+   permission nor production-release or runtime proof.
+
+**Complete when** the exact-head approval is verified, or the attempted cycle,
+unresolved state and next supported action are durable. Keep reviewer names,
+repository details and run receipts in the charter, not this shared skill.
 
 ## Keep user requests visible
 
