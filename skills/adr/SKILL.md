@@ -31,7 +31,9 @@ working copy is not evidence of the committed pattern. If there is no precedent,
 use the shape below.
 
 Establish the decision and the architecture it affects. Where a before state
-exists, verify it from source or evidence. A new feature may have no before
+exists, verify it from source or evidence. The before state is what is deployed
+or accepted; an earlier unaccepted proposal is not a before state, so the ADR
+neither compares against it nor links to it. A new feature may have no before
 state; show its proposed architecture rather than inventing a baseline.
 
 Research every gap before calling it open. When the decision depends on a piece
@@ -138,11 +140,18 @@ sentences that repeat the Status line, refute a straw man by denying a role or
 risk no reader would assume, or call a part unsettled that step 1 research would
 settle; cut or fix them.
 
+When the ADR is shared through a branch or PR, remove any unaccepted ADR the
+branch itself adds that this ADR replaces, with diagrams only that ADR uses,
+rather than adding beside them; Git history keeps them. Leave accepted ADRs,
+ADRs already on the base branch and other PR content in place, and mark a
+superseded ADR by the repository's convention.
+
 Target one readable page, allowing a second for the diagram. Cut unrelated
 material or separate independent decisions before reducing readability. Page
 count is a layout check, not a word-count claim.
 
-**Complete when:** the diagram and numbered breakout agree, the architecture
-and approval status are supported, and the complete ADR fits the intended
-one- or two-page reading experience. Present the ADR and any separate diagram
-path; stop at the decision record.
+**Complete when:** the diagram and numbered breakout agree, the architecture and
+approval status are supported, the complete ADR fits the intended one- or
+two-page reading experience, and any branch or PR carrying it adds no replaced
+unaccepted ADR. Present the ADR and any separate diagram path; stop at the
+decision record.
