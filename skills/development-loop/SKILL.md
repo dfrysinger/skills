@@ -182,7 +182,9 @@ instructions and the run's push policy. Representing the user in another
 project is a separate external action. Creating or commenting on cross-project
 issues, tagging people, contacting teams, requesting platform changes, or
 opening legal, privacy, security or compliance consultations requires an
-explicit standing or task-specific user grant covering that action.
+explicit standing or task-specific user grant covering that action, and any
+message it sends to people also needs the user's review approval of its exact
+text (`slack-desktop-post` step 1 defines review approval).
 `constraint-challenge` can approve internal scope but cannot supply this grant.
 Without one, prepare a draft or optional follow-up and continue all in-scope
 work; do not stop merely to request permission for optional outreach. Hand off
@@ -234,18 +236,19 @@ when earlier evidence proves acquisition did not occur; otherwise record
 
 Treat an environment queue count as advisory unless the platform proves it
 reserves a specific lane. When every compatible lane is occupied, read the
-authoritative inventory and, under an explicit task-specific or standing
-outreach grant, ask the current owner for a heads-up when any suitable lane is
-done. The request creates no reservation: acquire a lane only after
-authoritative inventory shows it free or its owner explicitly hands it off. Without that grant, monitor for a confirmed free
-lane instead of sending a deployment behind another owner's active operation.
+authoritative inventory, monitor for a confirmed free lane, and offer the user
+a drafted heads-up request to the current owner for their review before any
+send. The request creates no reservation: acquire a lane only after
+authoritative inventory shows it free or its owner explicitly hands it off.
+Never send a deployment behind another owner's active operation.
 Finish every deterministic prerequisite before acquiring the lane. While a
 lease is held, monitor its official coordination channel for waiting coworkers;
 for unattended work, use a temporary bounded monitor owned by the run's
 continuity process. Record each request, keep the active operation as short as
-possible, unlock and verify release before sending a granted availability
-notice, then stop the monitor. Notify every observed waiter without choosing
-the next owner unless the platform or an explicit handoff defines that order.
+possible, unlock and verify release, then hand the user a drafted availability
+notice for every observed waiter to review before any send, and stop the
+monitor. The notice names no next owner unless the platform or an explicit
+handoff defines that order.
 
 Complete the audit when every ready scope has an owner, no writes overlap,
 completed handoffs are consumed, and serial work names its actual gate.
