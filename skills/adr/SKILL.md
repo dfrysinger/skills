@@ -9,10 +9,15 @@ Record one decision, not a work order. The hero is the diagram; the text explain
 its numbered parts. Aim for one page, or two when the diagram needs the space
 to stay readable.
 
-Use `explain` for prose and approval-status wording. Implementation plans belong
-in a separately requested `design-doc` work order. Producing that work order,
-starting implementation or running its review process is not part of writing
-an ADR.
+Use `explain` for prose and approval-status wording. Implementation plans, test
+results, proof status and review history belong in a separately requested
+`design-doc` work order or the PR. Producing that work order, starting
+implementation or running its review process is not part of writing an ADR.
+
+Evidence decides what the ADR says; it is not ADR content. When new evidence,
+test results or review findings arrive, change the ADR only where they change
+the decision, its scope, a stated limit or its approval status, then repeat
+steps 3 and 4.
 
 ## 1. Find the precedent and the decision
 
@@ -87,15 +92,24 @@ Status: <actual approval status>
 Continue for every diagram number. Retain additional metadata only when the
 repository requires it or the reader needs it to identify the decision.
 
-Each paragraph adds the exact behavior or responsibility the diagram cannot
-carry legibly. Include a constraint, failure behavior or tradeoff where it
-changes that numbered part. Keep every sentence tied to the decision; put supporting
-detail behind a direct link only when needed. The body after the diagram is
-the numbered breakout, not additional context, alternatives, consequences,
-implementation plans, verification tables or Definition of Done sections.
+Each paragraph adds, in ordinary words, the behavior or responsibility the
+diagram cannot carry legibly. Include a constraint, failure behavior or
+tradeoff where it changes that numbered part. Write for an engineer reading the
+ADR a year from now without the project's history: describe the architecture,
+not the project's progress. Name the planned approach and summarize its
+mechanism in a phrase, such as "three checks: org opt-in, org membership, then
+one bulk repository-access lookup", rather than naming functions, settings or
+test fixtures. State which cases the approach covers once, as part of the
+decision, such as "user tokens use the new path; app tokens keep the existing
+per-repository check". Put supporting detail behind a direct link only when
+needed. The body after the diagram is the numbered breakout, not additional
+context, alternatives, consequences, implementation plans, verification tables
+or Definition of Done sections.
 
 **Complete when:** every diagram number has exactly one matching heading and
-short paragraph, and every paragraph explains its numbered part.
+short paragraph, every paragraph explains its numbered part, and every sentence
+states what a part does, who owns it, which cases it covers, or why it was
+chosen.
 
 ## 4. Check the finished page
 
