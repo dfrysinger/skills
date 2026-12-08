@@ -87,7 +87,7 @@ For cross-computer messaging setup, see the
 | Search historical and running agent transcripts | [`session-transcript-census`](./skills/session-transcript-census/SKILL.md) |
 | Pass work to another named agent | [`handoff`](./skills/handoff/SKILL.md) + [`mailbox`](./skills/mailbox/SKILL.md) |
 | Draft or improve a prompt through measured technique selection | [`prompt-engineering`](./skills/prompt-engineering/SKILL.md) |
-| Turn a reusable procedure into a skill | [`skill-create`](./skills/skill-create/SKILL.md) |
+| Create or change a skill | [`skill-create`](./skills/skill-create/SKILL.md) |
 | Regression-test an agent skill against frozen cases | [`skill-evaluation`](./skills/skill-evaluation/SKILL.md) |
 
 ## How the development flow fits together
@@ -302,7 +302,7 @@ Two companion tools complete the workflow without pretending to be skills:
 
 ### Skill authoring
 
-- **[`skill-create`](./skills/skill-create/SKILL.md):** Create and validate a reusable skill without requiring the full Dreaming lifecycle.
+- **[`skill-create`](./skills/skill-create/SKILL.md):** Create or change a skill and validate it without requiring the full Dreaming lifecycle.
 - **[`skill-evaluation`](./skills/skill-evaluation/SKILL.md):** Build phase-isolated behavioral regression cases, compare neutral, lean, and full skill variants, and run checksum-reconciled large corpora through local workers or massively parallel private GitHub Actions.
 - **[`writing-great-skills`](./skills/writing-great-skills/SKILL.md):** Structure skills so agents invoke them predictably and can follow them without excess context.
 

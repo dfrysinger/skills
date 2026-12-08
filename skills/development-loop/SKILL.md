@@ -9,6 +9,9 @@ Ship one coherent change using the lightest process that proves its actual
 behavior and realistic blast radius. Start small; enlarge the process only
 when observed evidence requires it.
 
+When the change edits a skill (`SKILL.md` or its bundled files), follow
+`skill-create`; it owns that authoring, validation, and review path.
+
 **Phase gate:** externally observable runtime claims owned by the current stage
 must pass on the actual candidate before that stage's implementation review,
 broad CI, full lint or PR work.

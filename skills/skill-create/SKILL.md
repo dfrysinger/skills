@@ -1,17 +1,19 @@
 ---
 name: skill-create
-description: Create reusable agent skills through a predictable authoring, validation, and review gate. Use when a user asks to make a new skill, turn a recurring procedure into a skill, or publish a skill without depending on a lifecycle or curation system.
+description: Create or change agent skills through a predictable authoring, validation, and review gate. Use when creating a skill, editing any existing skill's SKILL.md or bundled files (including fixes requested by another agent), or publishing a skill without a lifecycle or curation system.
 ---
 
 # skill-create
 
-Create a skill whose invocation and execution are predictable. This procedure
-owns authoring and review; lifecycle systems may wrap it with provenance,
-promotion, scheduling, or curation policy.
+Create or change a skill so its invocation and execution stay predictable.
+This procedure owns authoring and review; lifecycle systems may wrap it with
+provenance, promotion, scheduling, or curation policy.
 
 ## When to use
 
-- A user asks to create or publish a skill.
+- A user or agent asks to create, change, fix, or publish a skill. This
+  includes every edit to an existing skill's `SKILL.md`, scripts, references,
+  templates, or assets.
 - A recurring procedure has a clear trigger, interface, and observable finish.
 - An existing skill cannot absorb the behavior without losing its class-level
   purpose.
@@ -39,6 +41,9 @@ them during step 1.
    the closest class-level skill when one already owns the behavior. Otherwise
    choose the target root, audience, publishability boundary, objective, and
    non-goals for a new skill.
+
+   An edit to an existing skill runs every step; here, confirm that skill
+   still owns the behavior.
 
    **Complete when:** one destination is selected, no existing skill has a
    stronger claim, and private context is excluded from anything public.
@@ -93,17 +98,23 @@ them during step 1.
    `writing-great-skills` rubric. Apply verified `must-fix` findings and use the
    bounded follow-up rounds from `dual-review`; optional findings do not block.
 
+   A typo- or formatting-only edit falls under `dual-review`'s exclusion for
+   trivial changes and skips this step.
+
    **Complete when:** both reviewer families complete and no verified,
-   in-scope `must-fix` finding remains.
+   in-scope `must-fix` finding remains, or the edit is typo- or
+   formatting-only.
 
 6. **Register, activate, and persist.**
    Add the skill to every manifest or registry required by its target hosts,
    update package versions when the repository requires them, and use each
-   host's supported reload or restart path. Commit or publish only the reviewed
-   inventory and preserve the repository's history policy.
+   host's supported reload or restart path. Commit or publish only the
+   inventory that passed steps 4 and 5, and preserve the repository's history
+   policy.
 
    **Complete when:** the skill is discoverable on every intended host, its
-   files are persistent, and the committed diff matches the reviewed diff.
+   files are persistent, and the committed diff matches the diff that passed
+   steps 4 and 5.
 
 ## Pitfalls
 
@@ -122,6 +133,7 @@ The creation gate passes only when:
 1. routing, audience, invocation mode, and non-goals are explicit;
 2. the draft applies `writing-great-skills` before review;
 3. deterministic validation passes;
-4. `dual-review` has no remaining `must-fix` finding;
+4. `dual-review` has no remaining `must-fix` finding, or the edit is typo- or
+   formatting-only;
 5. all intended hosts discover the activated skill; and
-6. the persisted inventory is exactly the reviewed inventory.
+6. the persisted inventory is exactly the inventory that passed steps 4 and 5.
