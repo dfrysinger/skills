@@ -432,7 +432,7 @@ def https_origin(url):
         if (p.scheme != "https" or p.username is not None or p.password is not None
                 or not re.fullmatch(r"[a-zA-Z0-9.-]+", p.hostname or "")):
             return None
-        return p.hostname.lower(), p.port or 443
+        return p.hostname.lower(), 443 if p.port is None else p.port
     except ValueError:
         return None
 
@@ -463,7 +463,7 @@ def auth_message_list(win, attr):
 
 
 def auth_record(row, attr):
-    record = {"texts": [], "buttons": [], "mentions": [], "links": []}
+    record = {"texts": [], "buttons": [], "mentions": [], "links": [], "leaves": []}
     todo = [row]
     visited = 0
     while todo:
@@ -474,13 +474,26 @@ def auth_record(row, attr):
         role = attr(node, "AXRole")
         if role == "AXStaticText":
             record["texts"].append(str(attr(node, "AXValue") or "").strip())
+            record["leaves"].append((role, record["texts"][-1]))
         elif role == "AXButton":
             record["buttons"].append(str(attr(node, "AXTitle") or ""))
+            record["leaves"].append((role, record["buttons"][-1]))
         elif role == "AXLink":
             record["mentions"].append(str(attr(node, "AXTitle") or ""))
             record["links"].append(str(attr(node, "AXURL") or ""))
+            record["leaves"].append((role, record["mentions"][-1]))
         todo.extend(reversed(attr(node, "AXChildren") or []))
     return record
+
+
+def app_sender(record, sender):
+    """True when the header's sender button is immediately followed by the APP badge.
+
+    Body text follows the header's timestamp, so an APP word in a message body
+    cannot sit directly after a person's sender button."""
+    leaves = record["leaves"]
+    i = next((n for n, leaf in enumerate(leaves) if leaf == ("AXButton", sender)), None)
+    return i is not None and leaves[i + 1:i + 2] == [("AXStaticText", "APP")]
 
 
 def matching_auth_link(records, text, user, sender, command, origin):
@@ -492,7 +505,7 @@ def matching_auth_link(records, text, user, sender, command, origin):
     if not requests:
         return None
     replies = [r for key, r in records if key > requests[0]
-               and sender in r["buttons"] and "APP" in r["texts"]
+               and app_sender(r, sender)
                and "@" + user in r["mentions"]
                and "authentication required for" in r["texts"] and command in r["texts"]]
     if len(replies) > 1:

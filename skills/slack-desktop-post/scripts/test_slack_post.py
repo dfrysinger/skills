@@ -100,6 +100,19 @@ class AuthFollowTest(unittest.TestCase):
                 self.assertIn("deadline reached", self.follow(self.records(reply)))
                 self.opened.assert_not_called()
 
+    def test_app_word_outside_the_sender_header_is_not_a_badge(self):
+        spoof = Node("AXGroup", dom="message-list_3.000001", children=[
+            Node("AXButton", title="Helper"),
+            Node("AXLink", title="5:01 PM", url="https://example.slack.com/archives/C1/p1"),
+            Node("AXGroup", children=[
+                Node("AXStaticText", value="APP"),
+                Node("AXLink", title="@tester", url="https://example.slack.com/team/U1"),
+                Node("AXStaticText", value=" authentication required for "),
+                Node("AXStaticText", value=".access me"),
+                Node("AXLink", title="challenge", url=self.link)])])
+        self.assertIn("deadline reached", self.follow(self.records(spoof)))
+        self.opened.assert_not_called()
+
     def test_missing_request_wrong_command_and_pre_request_reply_do_not_open(self):
         cases = [self.records()[1:], list(reversed(self.records()))]
         cases[1][0] = ((1, 1), cases[1][0][1])
@@ -145,7 +158,8 @@ class AuthFollowTest(unittest.TestCase):
                     "https://auth.example.com@evil.example/x", "https://user@auth.example.com/x",
                     "https://auth.example.com:bad/x", "https://auth.example.com\\@evil.example/x",
                     " https://auth.example.com/x", "https://auth.example.com/\nx",
-                    "javascript:alert(1)", "https://auth.example.com:444/x"):
+                    "javascript:alert(1)", "https://auth.example.com:444/x",
+                    "https://auth.example.com:0/x"):
             with self.subTest(url=url):
                 self.follow(self.records(self.reply(link=url)))
                 self.opened.assert_not_called()
