@@ -151,7 +151,7 @@ bash "$PW" auth <profile> <url>
 bash "$PW" auth <url>
 ```
 
-This blocks until the browser closes. In Copilot CLI, run it with a long `initial_wait` (e.g. 600s) and be ready to read remaining output via `read_bash` if the user takes longer. Follow the selected domain/task workflow and browser-lifecycle rule; the user may also close it themselves. **Do not** background-detach this; the user needs the foreground window and the agent needs the exit signal.
+The command runs until the browser closes. Start it in attached async mode (Copilot CLI: `mode: "async"` without `detach`) and end your turn after asking the user to sign in, so their completion message reaches you while the window is open. Then follow the selected domain/task workflow and browser-lifecycle rule, close the verified browser, and read the exit line with `read_bash`. The user may also close it themselves. **Do not** detach it; the agent needs the exit signal.
 
 The helper's close-and-fetch sequence below supports persistent handoff only.
 For a same-window workflow, use tooling that can read the authenticated window
