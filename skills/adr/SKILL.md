@@ -108,18 +108,22 @@ repository requires it or the reader needs it to identify the decision.
 
 Each paragraph adds, in ordinary words, the behavior or responsibility the
 diagram cannot carry legibly. Include a constraint, failure behavior or tradeoff
-where it changes that numbered part. Write for an engineer reading the ADR a
-year from now without the project's history: describe the architecture, not the
-project's progress. Name the planned approach and summarize its mechanism in a
-phrase, such as "three checks: org opt-in, org membership, then one bulk
-repository-access lookup", rather than naming functions, settings or test
-fixtures. Spend the words on what the decision changes; name the existing
-systems it reuses in a phrase. State which cases the approach covers once, as
-part of the decision, such as "user tokens use the new path; app tokens keep the
-existing per-repository check". Put supporting detail behind a direct link only
-when needed. The body after the diagram is the numbered breakout, not additional
-context, alternatives, consequences, implementation plans, verification tables
-or Definition of Done sections.
+where it changes that numbered part. State each authority once, at the part that
+holds it, such as "the service authorizes every query using the caller's
+credential", and describe every other input by what it carries. When a check on
+one input defines what the decision allows, state it once at the part that
+enforces it; other field-level security rules belong in the work order. Write
+for an engineer reading the ADR a year from now without the project's history:
+describe the architecture, not the project's progress. Name the planned approach
+and summarize its mechanism in a phrase, such as "three checks: org opt-in, org
+membership, then one bulk repository-access lookup", rather than naming
+functions, settings or test fixtures. Spend the words on what the decision
+changes; name the existing systems it reuses in a phrase. State which cases the
+approach covers once, as part of the decision, such as "user tokens use the new
+path; app tokens keep the existing per-repository check". Put supporting detail
+behind a direct link only when needed. The body after the diagram is the
+numbered breakout, not additional context, alternatives, consequences,
+implementation plans, verification tables or Definition of Done sections.
 
 **Complete when:** every diagram number has exactly one matching heading and
 short paragraph, every paragraph explains its numbered part, and every sentence
@@ -133,8 +137,9 @@ arrows and readable text. Read the ADR in its normal viewer, checking image
 links and the one-to-one match between diagram numbers and prose. Check
 the depicted architecture against the evidence and the decision's status.
 Compare matched labels for vocabulary drift. Reread each paragraph for
-sentences that repeat the Status line, deny something no reader would assume,
-or call a part unsettled that step 1 research would settle; cut or fix them.
+sentences that repeat the Status line, refute a straw man such as an input
+field no reader thought could grant access, or call a part unsettled that step 1
+research would settle; cut or fix them.
 
 Target one readable page, allowing a second for the diagram. Cut unrelated
 material or separate independent decisions before reducing readability. Page
