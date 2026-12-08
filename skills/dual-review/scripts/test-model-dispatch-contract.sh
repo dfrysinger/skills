@@ -1,6 +1,6 @@
 #!/bin/sh
 # Reviewer models must be resolved from the host and passed explicitly at
-# dispatch, without a per-run approval request. An omitted model lets both
+# dispatch without asking the user to approve them. An omitted model lets both
 # slots inherit the parent session's model.
 set -eu
 
@@ -32,11 +32,9 @@ reject() {
 require_line '^\| A \| latest Claude Opus \|'
 require_line '^\| Copilot CLI \| `code-review` agent, `model: <resolved Opus ID>`, `background` \| `code-review` agent, `model: <resolved GPT ID>`, `background` \|'
 
-require 'latest available Claude Opus for A'
-require "resolved from the host's model list"
-require 'Pass each model ID explicitly in its dispatch, with no per-run approval request'
-require 'omitted model can inherit the parent session'
-require 'Explicit user model choices and host policy take precedence'
+require 'pass each resolved model ID explicitly in its dispatch'
+require 'omits its model inherits the parent session'
+require 'explicit user model choice or host policy takes precedence'
 require 'execution metadata, not reviewer self-labels'
 
 reject 'Opus [0-9]'

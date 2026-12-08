@@ -41,17 +41,15 @@ Prefer Terra for routine cost and latency. Sol and Luna are valid fallbacks;
 exclude only mini and codex variants. The scope and execution budgets, not the
 GPT tier, bound the review.
 
-This pair is the model selection for every dual review, whether the user
-invokes it directly or another skill requires it. Use the latest available
-Claude Opus for A and the selected full GPT for B, resolved from the host's
-model list. Pass each model ID explicitly in its dispatch, with no per-run
-approval request; routine family and version selection is part of this
-contract. An agent type or slot name does not select a model, and an omitted
-model can inherit the parent session's model for both slots.
+Every dual review uses this pair, whether the user invokes it or another
+skill requires it. Choosing each slot's model is this skill's job, so pass each
+resolved model ID explicitly in its dispatch and start the review immediately.
+A dispatch that omits its model inherits the parent session's model, which
+collapses both slots into one family.
 
-Explicit user model choices and host policy take precedence. If either
-prevents the required pair, report the concrete restriction once and keep any
-completed eligible review; this skill does not override those constraints.
+An explicit user model choice or host policy takes precedence. If either blocks
+the pair, report the concrete restriction once and keep any completed eligible
+review.
 
 Launch both reviewers with medium reasoning effort and default context. They
 run in parallel and receive the same scope contract. Confirm each reviewer's
