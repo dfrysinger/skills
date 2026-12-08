@@ -219,9 +219,9 @@ permission to request a person's review.
 1. Freeze the PR head and read its actual reviews, assignment and outstanding
    requests. Reuse an eligible approval for that head. An older or dismissed
    review does not qualify. Before either assignment branch, check the baton's
-   attempt record for this PR and head. Reconcile an existing attempt read-only:
-   reserved, unfinished or ambiguous attempts permit no automatic mutation;
-   completed attempts are not repeated for the same head.
+   attempt records for this PR across all heads. Reconcile them read-only:
+   a reserved, unfinished or ambiguous attempt on any head permits no automatic
+   mutation; completed attempts are not repeated for the same head.
 2. If assignment is the verified trigger, assign the configured reviewer when
    absent. If already assigned but the current head lacks approval, remove
    and re-add that assignment once for that head, preserving other assignees
