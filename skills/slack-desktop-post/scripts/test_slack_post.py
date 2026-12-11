@@ -1,7 +1,9 @@
 """Offline checks for slack_post.py. Run: python3 -m unittest discover scripts"""
 import contextlib
 import io
+import os
 import sys
+import tempfile
 import time
 import unittest
 from types import SimpleNamespace
@@ -10,6 +12,16 @@ from unittest import mock
 from slack_post import (RAW_TOKEN, composer_text, after_send, conversation_from_url, join_via_command, main, normalize,
                         open_conversation, send_button_for, should_refocus, sidebar_target)
 import slack_post
+
+_state = tempfile.TemporaryDirectory()
+
+
+def setUpModule():
+    os.environ["XDG_STATE_HOME"] = _state.name
+
+
+def tearDownModule():
+    _state.cleanup()
 
 
 class NormalizeTest(unittest.TestCase):
@@ -194,7 +206,7 @@ class AuthFollowTest(unittest.TestCase):
                     AXUIElementPerformAction=perform,
                     AXUIElementSetAttributeValue=lambda n, k, v: setattr(n, "value", v))
                 args = SimpleNamespace(team="T01", workspace="Acme", name="team-chat", text=self.text,
-                                       send=mode == "send", leave=mode == "leave", join=False,
+                                       send=mode == "send", leave=mode == "leave", join=False, clear=False,
                                        auth_origin=self.origin if auth else None, auth_user="tester",
                                        auth_sender="Helper", auth_command=".access me")
                 focus = SimpleNamespace(hand_back=lambda **kwargs: None)
@@ -213,6 +225,92 @@ class AuthFollowTest(unittest.TestCase):
         self.assertEqual(slack_post.auth_message_list(messages, fake_attr), (messages, (1, 1)))
         self.assertEqual(slack_post.auth_message_list(
             Node("AXGroup", children=[messages, messages]), fake_attr), (None, None))
+
+
+class LeftDraftTest(unittest.TestCase):
+    old = "@reviewer quick review? first wording"
+    new = "@reviewer quick review? second wording"
+
+    def setUp(self):
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(slack_post.drafts_path())
+
+    def run_deliver(self, box, front=2, paused=True, idle=float("inf"), running=True, **mode):
+        send = Node("AXButton", "Send now")
+        web = Node("AXWebArea", url="https://app.slack.com/client/T01/C01", children=[
+            Node("AXGroup", children=[box, send])])
+        win = Node("AXWindow", title="team-chat (Channel) - Acme - Slack", children=[web])
+
+        def copy(node, key, unused):
+            return 0, [win] if key == "AXWindows" else fake_attr(node, key)
+
+        ax = SimpleNamespace(
+            AXUIElementCreateApplication=lambda pid: None, AXUIElementCopyAttributeValue=copy,
+            AXUIElementPerformAction=lambda n, a: 0,
+            AXUIElementSetAttributeValue=lambda n, k, v: setattr(n, "value", v))
+        args = SimpleNamespace(team="T01", workspace="Acme", name="team-chat", text=mode.pop("text", None),
+                               send=False, leave=False, clear=False, join=False, auth_origin=None)
+        vars(args).update(mode)
+        err = io.StringIO()
+        with mock.patch.dict(sys.modules, {"ApplicationServices": ax}), \
+                mock.patch.object(slack_post.time, "sleep"), \
+                mock.patch.object(slack_post, "frontmost_pid", return_value=front), \
+                mock.patch.object(slack_post, "wait_for_typing_pause", return_value=paused), \
+                mock.patch.object(slack_post.InputWatch, "running", running), \
+                mock.patch.object(slack_post, "seconds_since_keypress", return_value=idle), \
+                mock.patch.object(slack_post, "seconds_since_click", return_value=float("inf")), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = slack_post.deliver(args, 1, SimpleNamespace(hand_back=lambda **kwargs: None), "C01", None)
+        return code, err.getvalue()
+
+    def leave_old(self):
+        box = Node("AXTextArea", "Message to team-chat", value="")
+        self.assertEqual(self.run_deliver(box, text=self.old, leave=True)[0], 0)
+        return box
+
+    def test_clear_removes_an_unedited_left_draft_so_new_wording_can_be_left(self):
+        box = self.leave_old()
+        code, err = self.run_deliver(box, text=self.new, leave=True)
+        self.assertEqual((code, box.value), (4, self.old))
+        self.assertIn("--clear", err)
+        self.assertEqual(self.run_deliver(box, clear=True)[0], 0)
+        self.assertEqual(box.value, "")
+        self.assertEqual(self.run_deliver(box, text=self.new, leave=True)[0], 0)
+        self.assertEqual(box.value, self.new)
+
+    def test_edited_unknown_or_actively_typed_drafts_are_never_removed(self):
+        box = self.leave_old()
+        box.value = self.old + " plus the user's words"
+        self.assertEqual(self.run_deliver(box, clear=True)[0], 4)
+        self.assertEqual(box.value, self.old + " plus the user's words")
+        box = self.leave_old()
+        for typing in ({"paused": False}, {"idle": 3}, {"running": False}):
+            with self.subTest(typing=typing):
+                self.assertEqual(self.run_deliver(box, front=1, clear=True, **typing)[0], 4)
+                self.assertEqual(box.value, self.old)
+        self.assertEqual(self.run_deliver(box, front=1, clear=True)[0], 0)
+        self.assertEqual(box.value, "")
+        stranger = Node("AXTextArea", "Message to team-chat", value="the user's own draft")
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(slack_post.drafts_path())
+        self.assertEqual(self.run_deliver(stranger, clear=True)[0], 4)
+        self.assertEqual(stranger.value, "the user's own draft")
+
+    def test_a_draft_staged_during_input_or_unwatched_is_not_recorded(self):
+        for staging in ({"idle": 0}, {"running": False}):
+            with self.subTest(staging=staging):
+                box = Node("AXTextArea", "Message to team-chat", value="")
+                self.assertEqual(self.run_deliver(box, text=self.old, leave=True, **staging)[0], 0)
+                self.assertEqual(self.run_deliver(box, clear=True)[0], 4)
+                self.assertEqual(box.value, self.old)
+
+    def test_a_sent_draft_is_forgotten_so_identical_retyped_text_is_kept(self):
+        box = self.leave_old()
+        box.value = ""
+        self.assertEqual(self.run_deliver(box, text=self.new)[0], 0)
+        box.value = self.old
+        self.assertEqual(self.run_deliver(box, clear=True)[0], 4)
+        self.assertEqual(box.value, self.old)
 
 
 class SendButtonTest(unittest.TestCase):
@@ -603,6 +701,16 @@ class UsageTest(unittest.TestCase):
             main()
         self.assertEqual(cm.exception.code, 64)
 
+
+    def test_clear_takes_no_text_and_staging_needs_text(self):
+        for extra in (["--clear", "--text", "hi"], ["--clear", "--join"], ["--leave"]):
+            with self.subTest(extra=extra), mock.patch.object(slack_post, "lock_state") as lock:
+                sys.argv = ["slack_post.py", "--team", "E1", "--workspace", "Acme", "--channel-id", "C1",
+                            "--name", "x", *extra]
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
+                    main()
+                self.assertEqual(cm.exception.code, 64)
+                lock.assert_not_called()
 
     def test_join_needs_a_channel_and_a_plain_channel_name(self):
         for extra in (["--user-id", "U1", "--dm-id", "D1", "--name", "x"],
