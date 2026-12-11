@@ -127,6 +127,12 @@ reader can skim:
 - **The bold sentence says what is being built.** It states one thing the
   part does, owns or enforces, in plain words. Someone reading only the bold
   sentences should understand roughly what the decision builds.
+- **The bold leads with the purpose, not the mechanism.** It names what
+  gets confirmed, produced or prevented. The service, API, call count and
+  query shape go in the plain text. Write "**Confirm the person can read
+  every configured repository.** authzd checks them all in one batch call,"
+  not "authzd checks, in one batch call, whether the person can read each
+  configured repository."
 - **The plain text says why, how or how far.** It gives the reason for the
   choice, how the job is done, or which cases it covers and what handles the
   rest. It adds to the bold sentence rather than restating it.
@@ -174,8 +180,9 @@ implementation plans, verification tables or Definition of Done sections.
 
 **Complete when:** every diagram number has exactly one matching heading and
 short bullet list; every bullet in a numbered section explains its part with a
-bold job, including any limit stated as what the part refuses or hands off,
-and plain why, how or scope; every sentence in a numbered section states what a
+bold job that leads with its purpose rather than the service or call that
+does it, including any limit stated as what the part refuses or hands off, and
+plain why, how or scope; every sentence in a numbered section states what a
 part does, who owns it, which cases it covers, or why it was chosen; and each
 risk is a real weakness of the chosen design, stated once, with when it bites,
 its cost, and what limits it or would trigger a revisit.
