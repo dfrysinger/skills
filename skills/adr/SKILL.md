@@ -43,7 +43,7 @@ recently merged PRs, sibling features that already solve the same problem, and
 the team's recent discussion. Reuse or adapt what exists, and name it. A part is
 an open question only when that research finds no existing answer and the
 decision needs a choice nobody has made; state that choice and who makes it in
-the numbered paragraph it affects. When a source you need is out of reach, ask
+the numbered section it affects. When a source you need is out of reach, ask
 the user for it before drafting that part.
 
 **Complete when:** one decision and the known current/proposed states are
@@ -94,40 +94,77 @@ Use this document shape:
 
 Status: <actual approval status>
 
+<Optional: a short goals list, when the decision exists to meet stated goals.>
+
 <Embed the decision diagram here.>
 
 ## 1. <First numbered part or operation>
 
-<One short paragraph explaining this part.>
+- **<One job of this part, stated plainly.>** <Why, how, or what it covers.>
+- **<Another job of this part.>** <Why, how, or what it covers.>
 
 ## 2. <Next numbered part or operation>
 
-<One short paragraph explaining this part.>
+- **<One job of this part, stated plainly.>** <Why, how, or what it covers.>
+
+## Risks
+
+- **<A known weakness of this decision.>** <When it bites, what it costs, and
+  what limits it or would make us revisit the decision.>
 ```
 
 Continue for every diagram number. Retain additional metadata only when the
 repository requires it or the reader needs it to identify the decision.
 
-Each paragraph adds, in ordinary words, the behavior or responsibility the
+Write each numbered section as a few bullets, one job per bullet, so the
+reader can skim:
+
+- **The bold sentence says what is being built.** It states one thing the
+  part does, owns or enforces, in plain words. Someone reading only the bold
+  sentences should understand roughly what the decision builds.
+- **The plain text says why, how or how far.** It gives the reason for the
+  choice, how the job is done, or which cases it covers and what handles the
+  rest. It adds to the bold sentence rather than restating it.
+- **A limit is stated as what the part refuses or hands off.** Lead with a
+  limit, unsupported case or non-goal only when it defines what the decision
+  allows. The bold says what the part refuses or leaves to another part, and
+  the plain text names the cases.
+
+A goals list before the diagram, when the decision exists to meet stated
+goals, uses the same style: the bold names the goal and the plain text names
+the concrete cases it covers.
+
+End with a **Risks** section listing the weaknesses the decision knowingly
+accepts: what it gives up, what could go wrong, or what it depends on that
+could change. Bold the weakness in plain words; the plain text says when it
+bites, what it costs, and what limits it or would trigger a revisit. Include
+only real weaknesses of the chosen design, each once. A limit that defines
+what a numbered part allows stays at that part; Risks names its cost rather
+than restating it. Omit the section when there are none.
+
+Each numbered section adds, in ordinary words, the behavior or responsibility the
 diagram cannot carry legibly. Write for an engineer reading the ADR a year from
 now without the project's history: describe the architecture, not the project's
 progress. Spend the words on what the decision changes, and name the existing
 systems it reuses in a phrase. Summarize the chosen mechanism in one plain
 phrase that names its steps rather than its functions, settings or test
 fixtures, and state once which cases it covers and what handles the rest.
-Describe each part and input by what it does or contributes. State a constraint,
-failure behavior or tradeoff once, at the part that enforces it, when it changes
+Describe each part and input by what it does or contributes. State a constraint
+or failure behavior once, at the part that enforces it, when it changes
 that numbered part or defines what the decision allows, even if it checks a
 single input. Other detailed rules for individual fields, inputs or edge cases
 belong in the work order. Put supporting detail behind a direct link only when
-needed. The body after the diagram is the numbered breakout, not additional
-context, alternatives, consequences, implementation plans, verification tables
-or Definition of Done sections.
+needed. The body after the diagram is the numbered breakout and the Risks
+section, not additional context, alternatives, implementation plans,
+verification tables or Definition of Done sections.
 
 **Complete when:** every diagram number has exactly one matching heading and
-short paragraph, every paragraph explains its numbered part, and every sentence
-states what a part does, who owns it, which cases it covers, or why it was
-chosen.
+short bullet list; every bullet in a numbered section explains its part with a
+bold job, including any limit stated as what the part refuses or hands off,
+and plain why, how or scope; every sentence in a numbered section states what a
+part does, who owns it, which cases it covers, or why it was chosen; and each
+risk is a real weakness of the chosen design, stated once, with when it bites,
+its cost, and what limits it or would trigger a revisit.
 
 ## 4. Check the finished page
 
@@ -135,7 +172,7 @@ Render the diagram and inspect the complete image for clipped labels, ambiguous
 arrows and readable text. Read the ADR in its normal viewer, checking image
 links and the one-to-one match between diagram numbers and prose. Check
 the depicted architecture against the evidence and the decision's status.
-Compare matched labels for vocabulary drift. Reread each paragraph for
+Compare matched labels for vocabulary drift. Reread each bullet for
 sentences that repeat the Status line, refute a straw man by denying a role or
 risk no reader would assume, or call a part unsettled that step 1 research would
 settle; cut or fix them.
