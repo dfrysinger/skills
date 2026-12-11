@@ -5,15 +5,18 @@ Drives the composer through macOS Accessibility (AX), keeps the user's frontmost
 app in front (Slack comes forward only for an HTML paste or a deep-link fallback, after
 a 15 s pause in the user's typing), and never moves the pointer. Exit codes:
   0  staged and verified (dry run: composer restored; --leave: draft left in the
-     composer for the user to edit and send) or sent (composer cleared)
+     composer for the user to edit and send), sent (composer cleared), or --clear
+     removed the unedited draft this script left
   2  screen locked or lock state unknown
   3  Slack not running; the open conversation ID is not --channel-id/--dm-id; window
      title not '<name> (…' in the workspace; composer, its own Send button, or the
      Paste menu not found or ambiguous; composer unreadable; the frontmost app is
      unknown, so Slack is not brought forward; --join's /join did not run (composer
      restored), ran without opening the channel, or opened a different conversation
-  4  composer already holds a draft, or gained one while --html waited, or the user may
-     have typed in Slack while --join's command was in the composer (left untouched)
+  4  composer already holds a draft that --clear may not remove (not the unedited
+     draft this script left, or the user may be typing in Slack), or gained one while --html
+     waited, or the user may have typed in Slack while --join's command was in the
+     composer (left untouched)
   5  staged text does not match the requested text (composer restored)
   6  send state unknown, do not resend: Send pressed but the composer did not clear
      or could not be read, or keys were pressed while staging and the staged text
@@ -26,6 +29,10 @@ a 15 s pause in the user's typing), and never moves the pointer. Exit codes:
  64  usage error, including raw <@ID>/<#ID>/<!here> tokens (they post as literal text)
 """
 import argparse
+import contextlib
+import fcntl
+import json
+import os
 import re
 import subprocess
 import sys
@@ -54,6 +61,38 @@ def normalize(text: str) -> str:
     """
     text = BULLETS.sub(" ", EMOJI.sub(" ", text.translate(CURLY)))
     return " ".join(text.split())
+
+
+def drafts_path() -> str:
+    base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    return os.path.join(base, "slack-desktop-post", "left-drafts.json")
+
+
+@contextlib.contextmanager
+def left_drafts():
+    """Yield the drafts this script left, keyed by team/conversation, saving any change.
+
+    Each value is the composer's exact text right after --leave. A composer that
+    still reads exactly that text holds no words from the user.
+    """
+    path = drafts_path()
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    with open(path + ".lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            with open(path, encoding="utf-8") as f:
+                drafts = json.load(f)
+        except (FileNotFoundError, ValueError):
+            drafts = {}
+        if not isinstance(drafts, dict):
+            drafts = {}
+        before = dict(drafts)
+        yield drafts
+        if drafts != before:
+            tmp = path + ".tmp"
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+                json.dump(drafts, f)
+            os.replace(tmp, path)
 
 
 def lock_state() -> str:
@@ -691,7 +730,7 @@ def main() -> int:
     p.add_argument("--dm-id", help="the DM's conversation ID, e.g. D0123456789; required with --user-id")
     p.add_argument("--name", required=True,
                    help="name in the composer label 'Message to <name>' (channel name without #, or DM handle)")
-    p.add_argument("--text", required=True,
+    p.add_argument("--text",
                    help="message text; with --html, the plain-text version used for the clipboard and verification")
     p.add_argument("--html", help="file holding an HTML version to paste as rich text (bold, italics, lists, links)")
     p.add_argument("--join", action="store_true",
@@ -705,9 +744,18 @@ def main() -> int:
     mode.add_argument("--send", action="store_true", help="press Send after verification (default: dry run)")
     mode.add_argument("--leave", action="store_true",
                       help="leave the verified draft in the composer for the user to edit and send")
+    mode.add_argument("--clear", action="store_true",
+                      help="remove the draft this script left, only if the composer still holds exactly that text; "
+                           "no --text")
     a = p.parse_args()
+    if a.clear and (a.text is not None or a.html or a.join):
+        p.error("--clear takes no --text, --html or --join")
+    if not a.clear and a.text is None:
+        p.error("--text is required")
     auth_args = (a.auth_user, a.auth_sender, a.auth_command, a.auth_origin)
     if any(v is not None for v in auth_args):
+        if a.clear:
+            p.error("--clear takes no --auth-* arguments")
         if not all(v and v.strip() == v for v in auth_args):
             p.error("authentication following needs --auth-user, --auth-sender, --auth-command and --auth-origin")
         if (a.leave or a.html or not re.fullmatch(r"[A-Za-z0-9._-]+", a.auth_user)
@@ -729,11 +777,11 @@ def main() -> int:
         p.error("--join needs --name to be the exact channel name without # (lowercase letters, digits, . _ -)")
     target = a.channel_id or a.dm_id
 
-    if not a.text.strip():
+    if not a.clear and not a.text.strip():
         print("empty --text", file=sys.stderr)
         return 64
     html = open(a.html, encoding="utf-8").read() if a.html else None
-    raw = RAW_TOKEN.findall(a.text) + RAW_TOKEN.findall(html or "")
+    raw = RAW_TOKEN.findall(a.text or "") + RAW_TOKEN.findall(html or "")
     if raw:
         print(f"raw Slack tokens {raw} post as literal text; write mentions as @handle", file=sys.stderr)
         return 64
@@ -889,9 +937,49 @@ def deliver(a, pid, focus, target, html) -> int:
     if err != 0 or not isinstance(original, str):
         print(f"could not read composer (AX error {err}); refusing to touch a possible draft", file=sys.stderr)
         return 3
-    if original.strip():
-        print(f"composer already holds a draft; leaving it untouched: {original!r}", file=sys.stderr)
-        return 4
+    key = f"{a.team}/{target}"
+    if not original.strip():
+        with left_drafts() as drafts:
+            drafts.pop(key, None)
+        if a.clear:
+            print("cleared: composer already empty")
+            return 0
+    else:
+        with left_drafts() as drafts:
+            ours = drafts.get(key) == original
+        if not a.clear:
+            hint = "; it is the unedited draft this script left: --clear removes it" if ours else ""
+            print(f"composer already holds a draft; leaving it untouched{hint}: {original!r}", file=sys.stderr)
+            return 4
+        if not ours:
+            print("composer holds a draft this script did not leave, or one changed since it was left, so the "
+                  f"user may have written or edited it; leaving it untouched: {original!r}", file=sys.stderr)
+            return 4
+        if frontmost_pid() in (pid, None) and not (InputWatch.running and wait_for_typing_pause()):
+            print(f"Slack is in front (or the front app is unknown) and no {TYPING_PAUSE:.0f} s pause in typing "
+                  "was seen, so the user may be editing the draft; leaving it untouched", file=sys.stderr)
+            return 4
+        if open_conversation(win, attr) != target:
+            print("conversation changed while checking the draft; leaving it untouched", file=sys.stderr)
+            return 3
+        # Re-check typing and the text last, so nothing slow sits between them and the removal.
+        if frontmost_pid() in (pid, None) and not (InputWatch.running and seconds_since_keypress() >= TYPING_PAUSE):
+            print("keys were pressed in Slack while checking the draft; leaving it untouched", file=sys.stderr)
+            return 4
+        err, again = AXUIElementCopyAttributeValue(box, "AXValue", None)
+        if err != 0 or again != original:
+            print("the draft changed while checking it; leaving it untouched", file=sys.stderr)
+            return 4
+        AXUIElementSetAttributeValue(box, "AXValue", "")
+        time.sleep(0.3)
+        err, now = AXUIElementCopyAttributeValue(box, "AXValue", None)
+        if err != 0 or not isinstance(now, str) or now.strip():
+            print(f"could not confirm the old draft was removed; composer now reads {now!r}", file=sys.stderr)
+            return 7
+        with left_drafts() as drafts:
+            drafts.pop(key, None)
+        print("cleared: removed the unedited draft this script left")
+        return 0
     auth_list = auth_baseline = None
     if a.auth_origin:
         auth_list, auth_baseline = auth_message_list(win, attr)
@@ -964,6 +1052,15 @@ def deliver(a, pid, focus, target, html) -> int:
         return 3
 
     if a.leave:
+        # Any input while staging might have edited the draft, so only a watched staging with no
+        # input proves the composer holds exactly the script's text.
+        elapsed = time.time() - staging
+        if not InputWatch.running or min(seconds_since_keypress(), seconds_since_click()) < elapsed:
+            print("note: input happened while staging (or could not be watched), so the draft is not "
+                  "recorded as the script's and --clear will not remove it")
+        else:
+            with left_drafts() as drafts:
+                drafts[key] = staged
         print("left: draft verified and waiting in the composer for the user to send")
         return 0
 
