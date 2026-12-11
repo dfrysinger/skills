@@ -13,10 +13,10 @@ Use `explain` for prose. The Status line states the approval status once and is
 how the ADR keeps a proposal distinct from a decision; write the body in plain
 present tense, as the decision will read once accepted.
 
-Implementation plans, test results, proof status and review history belong in a
-separately requested `design-doc` work order or the PR. Producing that work
-order, starting implementation or running its review process is not part of
-writing an ADR.
+Implementation plans (other than a staged decision's own Rollout stages), test
+results, proof status and review history belong in a separately requested
+`design-doc` work order or the PR. Producing that work order, starting
+implementation or running its review process is not part of writing an ADR.
 
 Evidence decides what the ADR says; it is not ADR content. When new evidence,
 test results or review findings arrive, change the ADR only where they change
@@ -107,6 +107,11 @@ Status: <actual approval status>
 
 - **<One job of this part, stated plainly.>** <Why, how, or what it covers.>
 
+## Rollout
+
+- **<What one stage ships.>** <What changes from the previous stage, and what
+  must hold before the next stage starts.>
+
 ## Risks
 
 - **<A known weakness of this decision.>** <When it bites, what it costs, and
@@ -134,6 +139,15 @@ A goals list before the diagram, when the decision exists to meet stated
 goals, uses the same style: the bold names the goal and the plain text names
 the concrete cases it covers.
 
+Add a **Rollout** section only when the decision is itself a staged plan
+with an intermediate state, such as shipping a narrow change first and the
+target architecture later. Show each stage in the diagram as a labeled column
+or state, not a numbered part; the Rollout bullets, not numbered headings,
+explain the stages. Give one bullet per stage: the bold says what that stage
+ships, and the plain text says what changes from the previous stage and what
+must hold before the next one.
+Dates, owners, task lists and progress stay in the work order or the PR.
+
 End with a **Risks** section listing the weaknesses the decision knowingly
 accepts: what it gives up, what could go wrong, or what it depends on that
 could change. Bold the weakness in plain words; the plain text says when it
@@ -154,9 +168,9 @@ or failure behavior once, at the part that enforces it, when it changes
 that numbered part or defines what the decision allows, even if it checks a
 single input. Other detailed rules for individual fields, inputs or edge cases
 belong in the work order. Put supporting detail behind a direct link only when
-needed. The body after the diagram is the numbered breakout and the Risks
-section, not additional context, alternatives, implementation plans,
-verification tables or Definition of Done sections.
+needed. The body after the diagram is the numbered breakout, any Rollout
+section and the Risks section, not additional context, alternatives,
+implementation plans, verification tables or Definition of Done sections.
 
 **Complete when:** every diagram number has exactly one matching heading and
 short bullet list; every bullet in a numbered section explains its part with a
