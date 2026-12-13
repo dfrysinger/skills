@@ -60,15 +60,21 @@ done
   exit 1
 }
 
+# Prints "<state> <nudges>". An autopilot continuation nudge is an automatic
+# root user.message with source "autopilot" and empty content. In "wait" mode
+# it starts a continuation turn that must also end; in "final" mode, used after
+# the pane is replaced, it is ignored because the old process cannot continue.
+# Any other root user.message cancels.
 turn_probe() {
   /usr/bin/perl -MJSON::PP -e '
     use strict;
     use warnings;
-    my ($path, $offset) = @ARGV;
+    my ($path, $offset, $mode) = @ARGV;
     open my $fh, "<", $path or exit 2;
     binmode $fh;
     seek($fh, $offset, 0) or exit 2;
     my $saw_turn_end = 0;
+    my $nudges = 0;
     while (my $line = <$fh>) {
       next unless substr($line, -1) eq "\n";
       my $event = eval { decode_json($line) };
@@ -76,98 +82,129 @@ turn_probe() {
       next if defined $event->{agentId};
       my $type = $event->{type} // "";
       if ($type eq "user.message") {
-        print "cancel\n";
+        my $data = $event->{data};
+        if ($data && ref($data) eq "HASH"
+          && ($data->{source} // "") eq "autopilot"
+          && ($data->{content} // "") eq "") {
+          $nudges++;
+          $saw_turn_end = 0 if $mode eq "wait";
+          next;
+        }
+        print "cancel $nudges\n";
         exit;
       }
       $saw_turn_end = 1 if $type eq "assistant.turn_end";
     }
-    print $saw_turn_end ? "ready\n" : "wait\n";
-  ' "$EVENTS" "$OFFSET"
+    print $saw_turn_end ? "ready $nudges\n" : "wait $nudges\n";
+  ' "$EVENTS" "$OFFSET" "$1"
 }
 
-probe=""
-for _ in $(seq 1 720); do
-  probe="$(turn_probe)"
-  case "$probe" in
-    ready) break ;;
-    cancel)
-      record_result "rotation cancelled because new user activity arrived before replacement; prompt preserved at $RECOVERY"
+while :; do
+  # Each autopilot continuation restarts the timeout, so a long continuation
+  # turn gets the same window as the authorizing turn.
+  probe=""
+  nudges_seen=0
+  remaining=720
+  while [ "$remaining" -gt 0 ]; do
+    probe_output="$(turn_probe wait)"
+    probe="${probe_output%% *}"
+    probe_nudges="${probe_output#* }"
+    if [ "$probe_nudges" -gt "$nudges_seen" ] 2>/dev/null; then
+      nudges_seen="$probe_nudges"
+      remaining=720
+    fi
+    remaining=$((remaining - 1))
+    case "$probe" in
+      ready) break ;;
+      cancel)
+        record_result "rotation cancelled because new user activity arrived before replacement; prompt preserved at $RECOVERY"
+        exit 1
+        ;;
+      wait) ;;
+      *)
+        record_result "rotation authorization probe failed; prompt preserved at $RECOVERY"
+        exit 1
+        ;;
+    esac
+    sleep 0.25
+  done
+  [ "$probe" = ready ] || {
+    record_result "rotation timed out waiting for the authorizing turn to end; prompt preserved at $RECOVERY"
+    exit 1
+  }
+
+  : >"$BARRIER"
+  DELIVERY_LOCK="$STATE/$OLD/delivery.lock"
+  exec 8>"$DELIVERY_LOCK"
+  if ! /usr/bin/lockf -t 10 8; then
+    record_result "rotation cancelled because session-control publication could not be quiesced; prompt preserved at $RECOVERY"
+    exit 1
+  fi
+  inbox_status="$(/usr/bin/perl -MJSON::PP -e '
+    use strict;
+    use warnings;
+    my ($root, $session_id) = @ARGV;
+    for my $phase ("pending", "processing") {
+      my $dir = "$root/$phase";
+      my $dh;
+      if (!opendir($dh, $dir)) {
+        next if $!{ENOENT};
+        print "error\n";
+        exit;
+      }
+      while (my $name = readdir $dh) {
+        next unless $name =~ /\.json\z/;
+        open my $fh, "<", "$dir/$name" or next;
+        local $/;
+        my $request = eval { decode_json(<$fh>) };
+        next unless $request && ref($request) eq "HASH";
+        my $target = $request->{target};
+        if (
+          $target && ref($target) eq "HASH" &&
+          ($target->{sessionId} // "") eq $session_id
+        ) {
+          print "busy\n";
+          exit;
+        }
+      }
+    }
+    print "clear\n";
+  ' "$INBOX" "$OLD")"
+  exec 8>&-
+  case "$inbox_status" in
+    busy)
+      record_result "rotation cancelled because session-control work is in flight; prompt preserved at $RECOVERY"
       exit 1
       ;;
-    wait) ;;
+    clear) ;;
     *)
-      record_result "rotation authorization probe failed; prompt preserved at $RECOVERY"
+      record_result "rotation cancelled because session-control quiescence could not be verified; prompt preserved at $RECOVERY"
       exit 1
       ;;
   esac
-  sleep 0.25
+
+  # Require a second clean read at the replacement boundary. There is no shared
+  # lock between SDK senders and tmux, so the post-replacement check below still
+  # detects any non-terminal activity that lands during this boundary.
+  "$TMUX_BIN" select-pane -d -t "$PANE"
+  INPUT_DISABLED=true
+  sleep 0.05
+  probe="$(turn_probe wait)"
+  case "${probe%% *}" in
+    ready) break ;;
+    wait)
+      # An autopilot continuation started after the authorizing turn ended.
+      # Restore input and wait for that turn too.
+      "$TMUX_BIN" select-pane -e -t "$PANE"
+      INPUT_DISABLED=false
+      rm -f -- "$BARRIER"
+      ;;
+    *)
+      record_result "rotation cancelled because new user activity arrived at the replacement boundary; prompt preserved at $RECOVERY"
+      exit 1
+      ;;
+  esac
 done
-[ "$probe" = ready ] || {
-  record_result "rotation timed out waiting for the authorizing turn to end; prompt preserved at $RECOVERY"
-  exit 1
-}
-
-: >"$BARRIER"
-DELIVERY_LOCK="$STATE/$OLD/delivery.lock"
-exec 8>"$DELIVERY_LOCK"
-if ! /usr/bin/lockf -t 10 8; then
-  record_result "rotation cancelled because session-control publication could not be quiesced; prompt preserved at $RECOVERY"
-  exit 1
-fi
-inbox_status="$(/usr/bin/perl -MJSON::PP -e '
-  use strict;
-  use warnings;
-  my ($root, $session_id) = @ARGV;
-  for my $phase ("pending", "processing") {
-    my $dir = "$root/$phase";
-    my $dh;
-    if (!opendir($dh, $dir)) {
-      next if $!{ENOENT};
-      print "error\n";
-      exit;
-    }
-    while (my $name = readdir $dh) {
-      next unless $name =~ /\.json\z/;
-      open my $fh, "<", "$dir/$name" or next;
-      local $/;
-      my $request = eval { decode_json(<$fh>) };
-      next unless $request && ref($request) eq "HASH";
-      my $target = $request->{target};
-      if (
-        $target && ref($target) eq "HASH" &&
-        ($target->{sessionId} // "") eq $session_id
-      ) {
-        print "busy\n";
-        exit;
-      }
-    }
-  }
-  print "clear\n";
-' "$INBOX" "$OLD")"
-exec 8>&-
-case "$inbox_status" in
-  busy)
-    record_result "rotation cancelled because session-control work is in flight; prompt preserved at $RECOVERY"
-    exit 1
-    ;;
-  clear) ;;
-  *)
-    record_result "rotation cancelled because session-control quiescence could not be verified; prompt preserved at $RECOVERY"
-    exit 1
-    ;;
-esac
-
-# Require a second clean read at the replacement boundary. There is no shared
-# lock between SDK senders and tmux, so the post-replacement check below still
-# detects any non-terminal activity that lands during this boundary.
-"$TMUX_BIN" select-pane -d -t "$PANE"
-INPUT_DISABLED=true
-sleep 0.05
-probe="$(turn_probe)"
-[ "$probe" = ready ] || {
-  record_result "rotation cancelled because new user activity arrived at the replacement boundary; prompt preserved at $RECOVERY"
-  exit 1
-}
 
 if ! "$TMUX_BIN" respawn-pane -k -t "$PANE" -c "$CWD" "$LAUNCHER"; then
   record_result "pane replacement failed or was not confirmed; prompt preserved at $RECOVERY"
@@ -201,6 +238,9 @@ seed_probe() {
         && ($data->{source} // "") eq "memory"
         && ($data->{content} // "") eq ""
         && length($data->{transformedContent} // "");
+      next if $data && ref($data) eq "HASH"
+        && ($data->{source} // "") eq "autopilot"
+        && ($data->{content} // "") eq "";
       push @messages, $data && ref($data) eq "HASH"
         ? ($data->{content} // "")
         : "";
@@ -247,8 +287,8 @@ done
   exit 1
 }
 
-probe="$(turn_probe)"
-[ "$probe" = ready ] || {
+probe="$(turn_probe final)"
+[ "${probe%% *}" = ready ] || {
   record_result "rotated from $OLD to $NEW, but new user activity was recorded in the retired session; prompt preserved at $RECOVERY"
   exit 1
 }
