@@ -454,6 +454,13 @@ def open_conversation(win, attr, part=2) -> str | None:
     return next(iter(found)) if len(found) == 1 else None
 
 
+def has_web_area(node, attr, depth=0) -> bool:
+    if node is None or depth > 30:
+        return False
+    return attr(node, "AXRole") == "AXWebArea" or any(
+        has_web_area(child, attr, depth + 1) for child in attr(node, "AXChildren") or [])
+
+
 def after_send(err, value) -> tuple[int, str]:
     """Classify the composer read taken after pressing Send."""
     if err != 0 or not isinstance(value, str):
@@ -813,9 +820,30 @@ def deliver(a, pid, focus, target, html) -> int:
         err, v = AXUIElementCopyAttributeValue(e, name, None)
         return v if err == 0 else None
 
+    app = AXUIElementCreateApplication(pid)
+
     def main_window():
-        windows = attr(AXUIElementCreateApplication(pid), "AXWindows") or []
+        windows = attr(app, "AXWindows") or []
         return windows[0] if windows else None
+
+    def report_missing_renderer():
+        print("Slack's window is visible, but its web content is missing from macOS Accessibility. "
+              "Nothing staged. See Slack Accessibility in the skill.", file=sys.stderr)
+
+    def renderer_ready(win):
+        if win is None or has_web_area(win, attr):
+            return True
+        AXUIElementSetAttributeValue(app, "AXManualAccessibility", True)
+        deadline = time.monotonic() + 5
+        while not has_web_area(main_window(), attr):
+            if time.monotonic() >= deadline:
+                report_missing_renderer()
+                return False
+            time.sleep(0.2)
+        return True
+
+    if not renderer_ready(main_window()):
+        return 3
 
     def showing():
         win = main_window()
@@ -872,15 +900,25 @@ def deliver(a, pid, focus, target, html) -> int:
                       "the script can switch to it without bringing Slack forward. For a channel the user approved, "
                       "--join joins it in the background", file=sys.stderr)
                 return 8
-            if not focus.activating():
-                print("cannot tell which app is in front, so focus could not be handed back; "
-                      "not opening the deep link", file=sys.stderr)
+            # A window may have opened while we waited, or Slack may reopen with the deep link.
+            if not renderer_ready(main_window()):
                 return 3
-            subprocess.run(["open", "-g", link], check=True)
-            print("navigate: deep link; Slack may jump to the front, and focus is handed back")
-            note = focus.hand_back(wait=2.0)
-            if note:
-                print("focus:", note)
+            if showing() == target:
+                print("navigate: already open")
+            else:
+                if not InputWatch.running or seconds_since_keypress() < TYPING_PAUSE:
+                    print("the user resumed typing or input could no longer be watched; not opening the deep link",
+                          file=sys.stderr)
+                    return 8
+                if not focus.activating():
+                    print("cannot tell which app is in front, so focus could not be handed back; "
+                          "not opening the deep link", file=sys.stderr)
+                    return 3
+                subprocess.run(["open", "-g", link], check=True)
+                print("navigate: deep link; Slack may jump to the front, and focus is handed back")
+                note = focus.hand_back(wait=2.0)
+                if note:
+                    print("focus:", note)
 
     label = f"Message to {a.name}"
 
@@ -891,16 +929,20 @@ def deliver(a, pid, focus, target, html) -> int:
     title = ""
     conversation = None
     boxes = []
+    renderer_requested = renderer_missing = False
     deadline = time.time() + 10
     while time.time() < deadline:
         time.sleep(1)
         note = focus.hand_back()
         if note:
             print("focus:", note)
-        windows = attr(AXUIElementCreateApplication(pid), "AXWindows") or []
-        win = windows[0] if windows else None
+        win = main_window()
         title = str(attr(win, "AXTitle") or "") if win is not None else ""
         conversation = open_conversation(win, attr) if win is not None else None
+        renderer_missing = conversation is None and win is not None and not has_web_area(win, attr)
+        if renderer_missing and not renderer_requested:
+            AXUIElementSetAttributeValue(app, "AXManualAccessibility", True)
+            renderer_requested = True
         if conversation != target or not is_destination(title):
             continue
         boxes = []
@@ -918,6 +960,9 @@ def deliver(a, pid, focus, target, html) -> int:
             break
     print("window:", title)
     print("conversation:", conversation)
+    if renderer_missing:
+        report_missing_renderer()
+        return 3
     if conversation != target:
         print(f"open conversation is {conversation}, expected {target}; refusing to stage", file=sys.stderr)
         return 3
