@@ -34,12 +34,17 @@ case "$command" in
     ;;
   select-pane)
     printf '%s\n' "$*" >>"$MOCK_TMUX_CALLS"
+    if [ -n "${MOCK_TMUX_BOUNDARY_EVENTS:-}" ] && [ "$1" = -d ] &&
+      [ ! -e "$MOCK_TMUX_CALLS.boundary" ]; then
+      : >"$MOCK_TMUX_CALLS.boundary"
+      printf '%s\n' "$MOCK_TMUX_BOUNDARY_LINE" >>"$MOCK_TMUX_BOUNDARY_EVENTS"
+    fi
     ;;
   respawn-pane)
     if [ -n "${MOCK_TMUX_RACE_EVENTS:-}" ]; then
-      printf '%s\n' \
-        '{"type":"user.message","data":{"content":"boundary work","delivery":"idle"}}' \
-        >>"$MOCK_TMUX_RACE_EVENTS"
+      race_line='{"type":"user.message","data":{"content":"boundary work","delivery":"idle"}}'
+      [ -z "${MOCK_TMUX_RACE_LINE:-}" ] || race_line="$MOCK_TMUX_RACE_LINE"
+      printf '%s\n' "$race_line" >>"$MOCK_TMUX_RACE_EVENTS"
     fi
     PATH=/usr/bin:/bin /bin/bash "$last" &
     ;;
@@ -116,6 +121,13 @@ appendFileSync(
           data: { content: "boundary work", delivery: "queued" },
         })}\n`
       : ""
+  }${
+    process.env.MOCK_NEW_SESSION_AUTOPILOT_NUDGE
+      ? `${JSON.stringify({
+          type: "user.message",
+          data: { content: "", source: "autopilot", isAutopilotContinuation: true },
+        })}\n`
+      : ""
   }`,
 );
 EOF
@@ -184,6 +196,10 @@ start_rotation() {
     MOCK_TMUX_CWD="$ROOT" MOCK_TMUX_RACE_EVENTS="$race_events" \
     MOCK_NEW_SESSION_EXTRA_MESSAGE="$extra_new_message" \
     MOCK_NEW_SESSION_MEMORY_KIND="$memory_kind" \
+    MOCK_NEW_SESSION_AUTOPILOT_NUDGE="${MOCK_NEW_SESSION_AUTOPILOT_NUDGE:-}" \
+    MOCK_TMUX_RACE_LINE="${MOCK_TMUX_RACE_LINE:-}" \
+    MOCK_TMUX_BOUNDARY_EVENTS="${MOCK_TMUX_BOUNDARY_EVENTS:-}" \
+    MOCK_TMUX_BOUNDARY_LINE="${MOCK_TMUX_BOUNDARY_LINE:-}" \
     MOCK_STARTUP_EXIT="$startup_exit" \
     MOCK_TMUX_PID_FILE="$ROOT/$label-helper.pid" \
     MOCK_TMUX_CALLS="$ROOT/$label-tmux.calls" TMUX_PANE="%test" \
@@ -309,6 +325,64 @@ cancel_recovery="$(
   sed -n 's/^recovery snapshot: \([^ ]*\).*/\1/p' "$cancel_log" | tail -1
 )"
 [ -f "$cancel_recovery" ]
+
+nudge='{"type":"user.message","data":{"content":"","source":"autopilot","isAutopilotContinuation":true,"delivery":"idle"}}'
+
+IFS=$'\t' read -r nudge_state nudge_log < <(
+  start_rotation old-nudge nudge
+)
+printf '%s\n' '{"type":"assistant.turn_end","data":{}}' "$nudge" \
+  >>"$nudge_state/events.jsonl"
+/bin/sleep 0.6
+! grep -q 'RESULT:' "$nudge_log"
+printf '%s\n' '{"type":"assistant.turn_end","data":{}}' \
+  >>"$nudge_state/events.jsonl"
+wait_for_result "$nudge_log"
+grep -Fq 'seeded through tmux process replacement' "$nudge_log"
+
+IFS=$'\t' read -r nudge_cancel_state nudge_cancel_log < <(
+  start_rotation old-nudge-cancel nudge-cancel
+)
+printf '%s\n' '{"type":"assistant.turn_end","data":{}}' "$nudge" \
+  '{"type":"user.message","data":{"content":"new work","delivery":"idle"}}' \
+  >>"$nudge_cancel_state/events.jsonl"
+wait_for_result "$nudge_cancel_log"
+grep -Fq 'rotation cancelled because new user activity arrived' "$nudge_cancel_log"
+
+boundary_nudge_state="$ROOT/home/.copilot/session-state/old-boundary-nudge"
+export MOCK_TMUX_BOUNDARY_EVENTS="$boundary_nudge_state/events.jsonl"
+export MOCK_TMUX_BOUNDARY_LINE="$nudge"
+IFS=$'\t' read -r boundary_nudge_state boundary_nudge_log < <(
+  start_rotation old-boundary-nudge boundary-nudge
+)
+unset MOCK_TMUX_BOUNDARY_EVENTS MOCK_TMUX_BOUNDARY_LINE
+printf '%s\n' '{"type":"assistant.turn_end","data":{}}' \
+  >>"$boundary_nudge_state/events.jsonl"
+/bin/sleep 0.6
+! grep -q 'RESULT:' "$boundary_nudge_log"
+[ "$(sed -n 1,2p "$ROOT/boundary-nudge-tmux.calls")" = $'-d -t %test\n-e -t %test' ]
+[ ! -e "$boundary_nudge_state/rotation.barrier" ]
+printf '%s\n' '{"type":"assistant.turn_end","data":{}}' \
+  >>"$boundary_nudge_state/events.jsonl"
+wait_for_result "$boundary_nudge_log"
+grep -Fq 'seeded through tmux process replacement' "$boundary_nudge_log"
+[ "$(grep -c -- '-d -t %test' "$ROOT/boundary-nudge-tmux.calls")" = 2 ]
+
+export MOCK_TMUX_RACE_LINE="$nudge" MOCK_NEW_SESSION_AUTOPILOT_NUDGE=yes
+nudge_race_state="$ROOT/home/.copilot/session-state/old-nudge-race"
+IFS=$'\t' read -r nudge_race_state nudge_race_log < <(
+  start_rotation old-nudge-race nudge-race \
+    'continue retired session old-nudge-race' "$nudge_race_state/events.jsonl"
+)
+unset MOCK_TMUX_RACE_LINE MOCK_NEW_SESSION_AUTOPILOT_NUDGE
+printf '%s\n' '{"type":"assistant.turn_end","data":{}}' \
+  >>"$nudge_race_state/events.jsonl"
+wait_for_result "$nudge_race_log"
+grep -Fq 'seeded through tmux process replacement' "$nudge_race_log"
+grep -Fq '"source":"autopilot"' "$nudge_race_state/events.jsonl"
+nudge_race_new="$(sed -n 's/^replacement session: //p' "$nudge_race_log" | tail -1)"
+grep -Fq '"source":"autopilot"' \
+  "$ROOT/home/.copilot/session-state/$nudge_race_new/events.jsonl"
 
 IFS=$'\t' read -r setup_state setup_log < <(
   start_rotation old-setup-activity setup-activity \

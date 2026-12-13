@@ -233,7 +233,10 @@ result to the log afterwards.
 
 The verifier requires the old turn to end without intervening user activity,
 then requires the exact seed to be the replacement session's first root user
-message before removing the recovery snapshot. The fresh session must still
+message before removing the recovery snapshot. An autopilot continuation nudge
+is not user activity: before replacement the verifier waits for that
+continuation turn to end too, and after replacement it ignores nudges in both
+sessions. The fresh session must still
 read the result log during recovery. Unsupported, failed, ambiguous, or
 timed-out rotation preserves the private recovery snapshot. Do not issue
 another rotation until the first request's outcome is resolved.
