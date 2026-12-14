@@ -113,7 +113,12 @@ appendFileSync(
   events,
   `${JSON.stringify({
     type: "user.message",
-    data: { content: prompt, delivery: "idle", agentMode: value("--mode") ?? "interactive" },
+    data: {
+      content: prompt,
+      delivery: "idle",
+      agentMode: value("--mode") ?? "interactive",
+      preferVersion: value("--prefer-version"),
+    },
   })}\n${
     process.env.MOCK_NEW_SESSION_EXTRA_MESSAGE
       ? `${JSON.stringify({
@@ -311,6 +316,20 @@ printf '%s\n' '{"type":"assistant.turn_end","data":{}}' \
   >>"$no_remote_state/events.jsonl"
 wait_for_result "$no_remote_log"
 grep -Fq 'seeded through tmux process replacement' "$no_remote_log"
+
+export MOCK_PS_COMMAND="$ROOT/bin/copilot --yolo --prefer-version 1.0.126 --session-id old-prefer-version"
+IFS=$'\t' read -r prefer_state prefer_log < <(
+  start_rotation old-prefer-version prefer-version \
+    'continue retired session old-prefer-version'
+)
+unset MOCK_PS_COMMAND
+printf '%s\n' '{"type":"assistant.turn_end","data":{}}' \
+  >>"$prefer_state/events.jsonl"
+wait_for_result "$prefer_log"
+grep -Fq 'seeded through tmux process replacement' "$prefer_log"
+prefer_new="$(sed -n 's/^replacement session: //p' "$prefer_log" | tail -1)"
+grep -Fq '"preferVersion":"1.0.126"' \
+  "$ROOT/home/.copilot/session-state/$prefer_new/events.jsonl"
 
 IFS=$'\t' read -r cancel_state cancel_log < <(
   start_rotation old-cancel cancel
@@ -556,6 +575,17 @@ if HOME="$ROOT/home" PATH="$ROOT/bin:$PATH" ROTATE_TMUX_BIN="$ROOT/bin/tmux" \
 fi
 grep -Fq 'current Copilot launch option cannot be preserved safely: --deny-tool' \
   "$ROOT/options.out"
+[ -f "$options_input" ]
+
+if HOME="$ROOT/home" PATH="$ROOT/bin:$PATH" ROTATE_TMUX_BIN="$ROOT/bin/tmux" \
+  ROTATE_STATE_ROOT="$ROOT/home/.copilot/session-state" \
+  MOCK_PS_COMMAND="$ROOT/bin/copilot --prefer-version=1.0;touch --session-id old-options" \
+  MOCK_TMUX_CWD="$ROOT" TMUX_PANE="%test" \
+  "$SCRIPT" old-options "$options_input" --consume-prompt \
+  >"$ROOT/prefer-invalid.out" 2>&1; then
+  exit 1
+fi
+grep -Fq 'invalid --prefer-version value: 1.0;touch' "$ROOT/prefer-invalid.out"
 [ -f "$options_input" ]
 
 root_failure_input="$ROOT/root-failure-input.txt"
