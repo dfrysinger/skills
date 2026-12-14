@@ -357,6 +357,91 @@ class ConversationTest(unittest.TestCase):
         self.assertIsNone(open_conversation(win, fake_attr))
 
 
+class AccessibilityTest(unittest.TestCase):
+    def deliver_without_web_area(self, recovers_after=None, window_opens="before"):
+        app = object()
+        box = Node("AXTextArea", "Message to team-chat", value="")
+        render = Node("AXWebArea", url="https://app.slack.com/client/T01/C01", children=[
+            Node("AXGroup", children=[box, Node("AXButton", "Send now")])])
+        group = Node("AXGroup")
+        win = Node("AXWindow", title="team-chat (Channel) - Acme - Slack", children=[group])
+        windows = [win] if window_opens == "before" else []
+        now = 0
+        requested_at = None
+
+        def copy(node, key, unused):
+            return 0, windows if node is app and key == "AXWindows" else fake_attr(node, key)
+
+        def set_value(node, key, value):
+            nonlocal requested_at
+            if node is app:
+                self.assertEqual((key, value), ("AXManualAccessibility", True))
+                requested_at = now
+                return 0
+            self.assertIs(node, box)
+            box.value = value
+            return 0
+
+        def sleep(seconds):
+            nonlocal now
+            now += seconds
+            if recovers_after is not None and requested_at is not None and now - requested_at >= recovers_after:
+                group.children[:] = [render]
+
+        def typing_pause():
+            if window_opens == "pause":
+                windows.append(win)
+            return True
+
+        def open_link(*args, **kwargs):
+            self.assertEqual(window_opens, "link")
+            windows.append(win)
+
+        ax = SimpleNamespace(AXUIElementCreateApplication=lambda pid: app,
+                             AXUIElementCopyAttributeValue=copy,
+                             AXUIElementPerformAction=mock.Mock(),
+                             AXUIElementSetAttributeValue=mock.Mock(side_effect=set_value))
+        args = SimpleNamespace(team="T01", workspace="Acme", name="team-chat", channel_id="C01",
+                               text="dry run", send=False, leave=False, clear=False, join=False,
+                               auth_origin=None)
+        focus = SimpleNamespace(hand_back=lambda **kwargs: None, activating=lambda: True)
+        err = io.StringIO()
+        with mock.patch.dict(sys.modules, {"ApplicationServices": ax}), \
+                mock.patch.object(slack_post.time, "sleep", side_effect=sleep), \
+                mock.patch.object(slack_post.time, "monotonic", side_effect=lambda: now), \
+                mock.patch.object(slack_post.time, "time", side_effect=lambda: now), \
+                mock.patch.object(slack_post.InputWatch, "running", True), \
+                mock.patch.object(slack_post, "wait_for_typing_pause", side_effect=typing_pause), \
+                mock.patch.object(slack_post, "seconds_since_keypress", return_value=float("inf")), \
+                mock.patch.object(slack_post.subprocess, "run", side_effect=open_link) as navigate, \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            result = slack_post.deliver(args, 1, focus, "C01", None)
+        if window_opens == "link":
+            navigate.assert_called_once()
+        else:
+            navigate.assert_not_called()
+        ax.AXUIElementPerformAction.assert_not_called()
+        self.assertEqual(box.value, "")
+        return result, ax.AXUIElementSetAttributeValue.call_args_list, app, box, err.getvalue()
+
+    def test_waits_for_renderer_then_stages_and_restores_draft(self):
+        for window_opens, recovers_after in (("before", 2), ("link", 7)):
+            with self.subTest(window_opens=window_opens):
+                result, writes, app, box, _ = self.deliver_without_web_area(
+                    recovers_after=recovers_after, window_opens=window_opens)
+                self.assertEqual(result, 0)
+                self.assertEqual(writes, [mock.call(app, "AXManualAccessibility", True),
+                                          mock.call(box, "AXValue", "dry run"), mock.call(box, "AXValue", "")])
+
+    def test_missing_renderer_does_not_navigate_if_window_exists_or_stage(self):
+        for window_opens in ("before", "pause", "link"):
+            with self.subTest(window_opens=window_opens):
+                result, writes, app, _, err = self.deliver_without_web_area(window_opens=window_opens)
+                self.assertEqual(result, 3)
+                self.assertEqual(writes, [mock.call(app, "AXManualAccessibility", True)])
+                self.assertIn("web content is missing from macOS Accessibility", err)
+
+
 class SidebarTest(unittest.TestCase):
     def test_presses_the_inner_element_of_the_matching_row(self):
         inner = Node("AXGroup")

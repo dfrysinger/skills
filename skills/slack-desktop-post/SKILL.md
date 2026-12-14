@@ -25,7 +25,7 @@ description: Drafts or posts a Slack message through the macOS desktop app in th
    Done when you can quote the bot grant or the user's review approval of this exact text and these artifact versions. Without one, a message to people is a handoff.
 2. **Pick the destination** from the channel book by ID, never by typing a name in Slack's switcher. For a DM you also need `--dm-id`, the DM's own conversation ID (`D…`): display names are not unique, so the script checks this ID, not the name. If the channel book lacks it, read the DM once by user ID (for example `slack_read_channel` with the user ID shows `Channel: DM (D…)`) and save it to the channel book. If the channel book marks a channel the user approved but hasn't joined, add `--join`: when the channel has no sidebar row, the script sends `/join #<name>` from whatever conversation is open, so Slack switches to it without coming forward. Joining is visible to the channel's members ("<user> joined"), so use `--join` only for channels the user approved posting to. `/join` finds the channel by name in the workspace Slack is showing, so `--name` must be the channel's current exact name: confirm it against the ID with `slack_search_channels` first. The script runs `/join` only when Slack's window shows `--workspace` and its page URL shows the `--team` ID, and otherwise uses the deep link. Done when you have `--team`, `--workspace`, `--channel-id` or `--user-id` with `--dm-id`, and the composer `--name` (channel name without `#`, or the DM person's display name).
 3. **Write it in the team's style.** Follow the matching example in the channel book. Mention people as plain `@handle`; the script refuses raw `<@U…>` tokens (exit 64) because they post as literal text. For bold, italics, lists, code blocks or links, check the channel book's **markup mode** line. If Slack's *Format messages with markup* preference is on, write the formatting as Slack markup in `--text` (`*bold*`, `_italic_`, `~strike~`, `` `code` ``, ```` ``` ```` blocks, `•` bullets, bare URLs); Slack renders it on send, and the script never brings Slack forward. Markup mode has no link text: `<url|text>` posts literally, so write the bare URL, or use `--html` when the link text matters. Otherwise write an HTML file and pass `--html FILE`, with `--text` set to exactly the plain text Slack will show (link text, not the URL); that paste needs Slack in front, so it waits for the user to stop typing. Recommend the markup preference to a user who minds Slack flickering in front, and record their answer in the channel book. Done when the text says what the user asked for.
-4. **Dry run** with neither `--send` nor `--leave`. Done at exit 0 with `staged:` showing the right window and text.
+4. **Dry run** with neither `--send` nor `--leave`. If the script reports that Slack's web content is missing from macOS Accessibility, follow [Slack Accessibility](#slack-accessibility). Done at exit 0 with `staged:` showing the right window and text.
 5. **Hand off or send.**
    - **Handoff (default for people):** the same arguments plus `--leave`. Done at exit 0 (`left:`). Then take a screenshot (step 7) to confirm the draft is in the right channel, tell the user it is ready there and show the text in chat too, with every linked or attached artifact for review. Skip step 6; the user's send is the post.
    - **Revised or declined handoff:** when the user declines the message or asks for new wording, run the same destination arguments with `--clear` and no `--text`, then for new wording repeat steps 4 and 5 with the new text. `--clear` removes only the draft the script left, while the box still holds exactly that text and the user is not typing in Slack; a draft the user wrote or edited stays (exit 4). Done at exit 0 with `cleared:`, plus `left:` for new wording, which step 7 confirms.
@@ -69,6 +69,24 @@ This watcher supports that reply format in the main message list, not threads or
 arbitrary login messages. Bot names are UI labels, not verified account IDs; use
 the known bot and service in a trusted conversation. `--html` and `--leave` are
 not supported with authentication following.
+
+## Slack Accessibility
+
+If macOS can read Slack's window but not its web content, the script asks
+Electron to expose the page. It gives Slack up to five seconds before
+navigating, or until the conversation-loading wait ends if a window appears
+during navigation. If the page is still missing, it stops without staging anything.
+
+Ask the user to quit Slack normally, then run this in their terminal after
+Slack exits:
+
+```sh
+open -g -a Slack --args --force-renderer-accessibility=complete
+```
+
+Slack can come forward even with `-g`. The launch flag applies to this Slack
+process only. Recovery is complete when a dry run in the self-DM stages the
+text, restores the composer, and exits 0.
 
 ## Exit codes
 
