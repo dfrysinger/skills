@@ -62,8 +62,6 @@ function fingerprint(request) {
         prompt: request.prompt,
         mode: request.mode,
         agentMode: request.agentMode,
-        customInstructions: request.customInstructions,
-        continuationPrompt: request.continuationPrompt,
       }),
     )
     .digest("hex");
@@ -156,6 +154,10 @@ export async function joinSession() {
       }
       if (current.rejectSendAfterRecord) {
         throw new Error("mock transport lost the accepted send response");
+      }
+      if (current.breakDedupeWrite) {
+        rmSync(process.env.MOCK_DEDUPE_DIR, {recursive: true, force: true});
+        writeFileSync(process.env.MOCK_DEDUPE_DIR, "block dedupe directory");
       }
       if (current.queuePromptOnSend) {
         writeFileSync(
@@ -267,29 +269,6 @@ export async function joinSession() {
             );
           }
           if (!current.promoteQueued) {
-            if (current.drainQueuedAfterSendNowMs !== undefined) {
-              setTimeout(() => {
-                const latest = state();
-                writeFileSync(
-                  process.env.MOCK_STATE,
-                  JSON.stringify({
-                    ...latest,
-                    ...(latest.retainQueuedOnDrain
-                      ? {}
-                      : {queuedPrompt: undefined}),
-                  }) + "\\n",
-                );
-                if (!latest.suppressDrainDelivery) {
-                  emit("user.message", {
-                    type: "user.message",
-                    data: {
-                      content: current.queuedPrompt,
-                      delivery: "idle",
-                    },
-                  });
-                }
-              }, current.drainQueuedAfterSendNowMs);
-            }
             return {steered: false};
           }
           writeFileSync(
@@ -316,19 +295,6 @@ export async function joinSession() {
             process.env.MOCK_STATE,
             JSON.stringify({...current, queuedPrompt: undefined}) + "\\n",
           );
-          if (current.lateDeliveryAfterRemoveMs !== undefined) {
-            setTimeout(
-              () =>
-                emit("user.message", {
-                  type: "user.message",
-                  data: {
-                    content: current.queuedPrompt,
-                    delivery: "idle",
-                  },
-                }),
-              current.lateDeliveryAfterRemoveMs,
-            );
-          }
           return {removed: true};
         },
       },
@@ -373,48 +339,6 @@ export async function joinSession() {
           if (state().exitOnReload) process.exit(0);
         },
       },
-      history: {
-        async compact(options) {
-          record("compact", options);
-          const current = state();
-          if (current.breakDedupeWrite) {
-            rmSync(process.env.MOCK_DEDUPE_DIR, {recursive: true, force: true});
-            writeFileSync(process.env.MOCK_DEDUPE_DIR, "block dedupe directory");
-          }
-          if (current.idleBeforeCompactCompletion) {
-            queueMicrotask(() =>
-              emit("session.idle", {type: "session.idle", data: {}}),
-            );
-          }
-          setTimeout(
-            () =>
-              emit("session.compaction_complete", {
-                type: "session.compaction_complete",
-                data: {
-                  success: current.compactEventSuccess ?? true,
-                  customInstructions: options.customInstructions,
-                },
-              }),
-            current.compactCompletionDelayMs ?? 10,
-          );
-          if (!current.suppressCompactIdle) {
-            setTimeout(() => {
-              const latest = state();
-              writeFileSync(
-                process.env.MOCK_STATE,
-                JSON.stringify({
-                  ...latest,
-                  idleCounter: latest.idleCounter + 1,
-                  ...(latest.deliveryAfterCompactIdle
-                    ? {delivery: latest.deliveryAfterCompactIdle}
-                    : {}),
-                }) + "\\n",
-              );
-            }, current.compactIdleDelayMs ?? 20);
-          }
-          return {success: true, tokensRemoved: 11, messagesRemoved: 3};
-        },
-      },
       commands: {
         async invoke(options) {
           record("command.invoke", options);
@@ -441,7 +365,6 @@ export async function joinSession() {
 }
 `,
   );
-  const legacyRotationBarrier = join(root, "legacy-rotation.barrier");
   const preloadPath = join(root, "io-failures.mjs");
   const ioFailuresPath = join(root, "io-failures.jsonl");
   if (options.injectIoFailures) {
@@ -493,12 +416,7 @@ syncBuiltinESMExports();
     env: Object.fromEntries(
       Object.entries({
       ...process.env,
-      COPILOT_SESSION_CONTROL_DIR: initialState.useDeprecatedConfiguration
-        ? undefined
-        : inbox,
-      COPILOT_SESSION_INBOX_DIR: initialState.useDeprecatedConfiguration
-        ? inbox
-        : undefined,
+      COPILOT_SESSION_CONTROL_DIR: inbox,
       MOCK_STATE: statePath,
       MOCK_CALLS: callsPath,
       MOCK_IO_FAILURES: ioFailuresPath,
@@ -509,14 +427,7 @@ syncBuiltinESMExports();
       CODEX_APP_SERVER_ENDPOINT: undefined,
       CODEX_LAUNCHER_PID: undefined,
       COPILOT_SESSION_STATE_ROOT: join(root, "session-state"),
-      COPILOT_SESSION_CONTROL_CONFIRM_TIMEOUT_MS:
-        initialState.useDeprecatedConfiguration ? undefined : "500",
-      COPILOT_SESSION_INBOX_CONFIRM_TIMEOUT_MS:
-        initialState.useDeprecatedConfiguration ? "500" : undefined,
-      COPILOT_SESSION_INBOX_ROTATION_BARRIER:
-        initialState.useDeprecatedConfiguration
-          ? legacyRotationBarrier
-          : undefined,
+      COPILOT_SESSION_CONTROL_CONFIRM_TIMEOUT_MS: "500",
       }).filter(([, value]) => value !== undefined),
     ),
     stdio: ["ignore", "pipe", "pipe"],
@@ -616,7 +527,6 @@ syncBuiltinESMExports();
   return {
     root,
     inbox,
-    legacyRotationBarrier,
     child,
     exit,
     get heartbeat() {
@@ -919,23 +829,6 @@ test("recipient extension submits SDK work and preserves phase state", async () 
 
     await new Promise((resolve) => setTimeout(resolve, 350));
     await harness.setState({ processing: true, active: true, pending: 2 });
-    await harness.request("busy-compact", {
-      kind: "compact",
-      customInstructions: "compact during active autopilot",
-    });
-    assert.equal(
-      (await harness.receipt("completed", "busy-compact")).result.compacted,
-      true,
-    );
-    assert.ok(
-      (await harness.calls()).some(
-        (call) =>
-          call.kind === "compact" &&
-          call.value.customInstructions ===
-            "compact during active autopilot",
-      ),
-    );
-
     await harness.request("busy-send", {
       kind: "send",
       prompt: "steer during active work",
@@ -1224,83 +1117,8 @@ test("recipient extension submits SDK work and preserves phase state", async () 
     );
 
     await harness.setState({
-      suppressDelivery: true,
-      processing: true,
-      active: true,
-      pending: 1,
-      idleCounter: 14,
-    });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await harness.request("compact-unconfirmed-continuation", {
-      kind: "compact",
-      customInstructions: "long-running active turn proof",
-      continuationPrompt: "queue without waiting for its later event",
-    });
-    const compactUnconfirmed = await harness.receipt(
-      "failed",
-      "compact-unconfirmed-continuation",
-    );
-    assert.equal(compactUnconfirmed.ambiguousSideEffect, true);
-    assert.equal(compactUnconfirmed.result.compacted, true);
-    assert.equal(compactUnconfirmed.result.continuationAccepted, true);
-    assert.equal(typeof compactUnconfirmed.result.continuationMessageId, "string");
-    assert.equal(compactUnconfirmed.result.continuationDelivery, "unconfirmed");
-
-    await harness.setState({
-      suppressDelivery: false,
-      delivery: "steering",
-      processing: true,
-      active: true,
-      pending: 1,
-      idleCounter: 15,
-    });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await harness.request("compact-steering-continuation", {
-      kind: "compact",
-      customInstructions: "steering continuation proof",
-      continuationPrompt: "resume through immediate delivery",
-    });
-    const compactSteering = await harness.receipt(
-      "completed",
-      "compact-steering-continuation",
-    );
-    assert.equal(compactSteering.result.compacted, true);
-    assert.equal(compactSteering.result.continuationAccepted, true);
-    assert.equal(typeof compactSteering.result.continuationMessageId, "string");
-    assert.equal(compactSteering.result.continuationDelivery, "steering");
-    assert.equal(compactSteering.result.continuationError, undefined);
-
-    await harness.setState({
-      suppressDelivery: false,
-      delivery: "idle",
-      deliveryAfterCompactIdle: undefined,
-      compactIdleDelayMs: undefined,
-      idleBeforeCompactCompletion: true,
-      processing: true,
-      active: true,
-      pending: 1,
-      idleCounter: 16,
-    });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await harness.request("compact-waits-for-idle", {
-      kind: "compact",
-      customInstructions: "post-compact idle proof",
-      continuationPrompt: "resume immediately after compact completion",
-    });
-    const compactAfterIdle = await harness.receipt(
-      "completed",
-      "compact-waits-for-idle",
-    );
-    assert.equal(compactAfterIdle.result.compacted, true);
-    assert.equal(compactAfterIdle.result.continuationAccepted, true);
-    assert.equal(compactAfterIdle.result.continuationDelivery, "idle");
-
-    await harness.setState({
       delivery: "idle",
       breakDedupeWrite: true,
-      deliveryAfterCompactIdle: undefined,
-      compactIdleDelayMs: undefined,
-      idleBeforeCompactCompletion: undefined,
       idleCounter: 17,
     });
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -1311,32 +1129,34 @@ test("recipient extension submits SDK work and preserves phase state", async () 
       const heartbeat = await harness.currentHeartbeat();
       return heartbeat.updatedAt !== heartbeatBefore ? heartbeat : undefined;
     }, "next heartbeat tick");
-    await harness.request("compact-receipt-failure", {
-      kind: "compact",
-      customInstructions: "receipt failure proof",
+    await harness.request("send-receipt-failure", {
+      kind: "send",
+      prompt: "receipt failure proof",
+      mode: "immediate",
       dedupeKey: "break-dedupe",
     });
-    const failedReceipt = await harness.receipt("failed", "compact-receipt-failure");
+    const failedReceipt = await harness.receipt("failed", "send-receipt-failure");
     assert.equal(failedReceipt.sideEffectCompleted, true);
-    assert.equal(failedReceipt.result.compacted, true);
+    assert.equal(failedReceipt.result.delivery, "idle");
     await rm(join(harness.inbox, "dedupe"), { force: true });
     await mkdir(join(harness.inbox, "dedupe"));
     await harness.setState({ breakDedupeWrite: false, idleCounter: 17 });
     await new Promise((resolve) => setTimeout(resolve, 100));
-    await harness.request("compact-receipt-blocked-retry", {
-      kind: "compact",
-      customInstructions: "receipt failure proof",
+    await harness.request("send-receipt-blocked-retry", {
+      kind: "send",
+      prompt: "receipt failure proof",
+      mode: "immediate",
       dedupeKey: "break-dedupe",
     });
     assert.match(
-      (await harness.receipt("failed", "compact-receipt-blocked-retry")).error,
+      (await harness.receipt("failed", "send-receipt-blocked-retry")).error,
       /unfinished prior request/,
     );
     assert.equal(
       (await harness.calls()).filter(
         (call) =>
-          call.kind === "compact" &&
-          call.value.customInstructions === "receipt failure proof",
+          call.kind === "send" &&
+          call.value.prompt === "receipt failure proof",
       ).length,
       1,
     );
@@ -1345,25 +1165,26 @@ test("recipient extension submits SDK work and preserves phase state", async () 
     await harness.setState({ breakDedupeWrite: false });
     const recoveredReceipt = await harness.receipt(
       "completed",
-      "compact-receipt-failure",
+      "send-receipt-failure",
     );
     assert.equal(recoveredReceipt.recovered, true);
     await harness.setState({ idleCounter: 18 });
     await new Promise((resolve) => setTimeout(resolve, 100));
-    await harness.request("compact-receipt-retry", {
-      kind: "compact",
-      customInstructions: "receipt failure proof",
+    await harness.request("send-receipt-retry", {
+      kind: "send",
+      prompt: "receipt failure proof",
+      mode: "immediate",
       dedupeKey: "break-dedupe",
     });
     assert.equal(
-      (await harness.receipt("completed", "compact-receipt-retry")).deduplicated,
+      (await harness.receipt("completed", "send-receipt-retry")).deduplicated,
       true,
     );
     assert.equal(
       (await harness.calls()).filter(
         (call) =>
-          call.kind === "compact" &&
-          call.value.customInstructions === "receipt failure proof",
+          call.kind === "send" &&
+          call.value.prompt === "receipt failure proof",
       ).length,
       1,
     );
@@ -1386,6 +1207,23 @@ test("recipient extension submits SDK work and preserves phase state", async () 
     const serializedDiagnostics = JSON.stringify(diagnostics);
     assert.doesNotMatch(serializedDiagnostics, /idle prompt/);
     assert.doesNotMatch(serializedDiagnostics, /receipt failure proof/);
+  } finally {
+    await harness.stop();
+  }
+});
+
+test("unsupported request kinds fail definitively", async () => {
+  const harness = await createHarness();
+  try {
+    await harness.request("legacy-compact", {
+      kind: "compact",
+      customInstructions: "legacy compact request",
+      dedupeKey: "legacy-compact",
+    });
+
+    const rejected = await harness.receipt("failed", "legacy-compact");
+    assert.equal(rejected.ambiguousSideEffect, undefined);
+    assert.match(rejected.error, /unsupported session inbox request kind: compact/);
   } finally {
     await harness.stop();
   }
@@ -1456,58 +1294,6 @@ test("a rotation barrier leaves prepublished inbox work pending", async () => {
         ),
       ).id,
       "rotation-barrier-send",
-    );
-    assert.equal(
-      (await harness.calls()).some((call) => call.kind === "send"),
-      false,
-    );
-  } finally {
-    await harness.stop();
-  }
-});
-
-test("deprecated extension configuration remains operational", async () => {
-  const harness = await createHarness({ useDeprecatedConfiguration: true });
-  try {
-    const rootMarker = await readJson(
-      join(
-        harness.root,
-        "session-state",
-        harness.heartbeat.sessionId,
-        "session-control-root.json",
-      ),
-    );
-    assert.equal(rootMarker.root, harness.inbox);
-    const diagnostics = await harness.diagnosticEntries();
-    assert.match(
-      diagnostics
-        .filter((entry) => entry.event === "storage.deprecated")
-        .map((entry) => entry.message)
-        .join("\n"),
-      /COPILOT_SESSION_INBOX_DIR is deprecated/,
-    );
-    const started = diagnostics.find((entry) => entry.event === "extension.started");
-    assert.equal(started.confirmationTimeoutMs, 500);
-
-    await writeFile(harness.legacyRotationBarrier, "rotating\n");
-    await harness.request("legacy-rotation-barrier-send", {
-      kind: "send",
-      mode: "immediate",
-      prompt: "must not be sent",
-    });
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    assert.equal(
-      JSON.parse(
-        await readFile(
-          join(
-            harness.inbox,
-            "pending",
-            "legacy-rotation-barrier-send.json",
-          ),
-          "utf8",
-        ),
-      ).id,
-      "legacy-rotation-barrier-send",
     );
     assert.equal(
       (await harness.calls()).some((call) => call.kind === "send"),
@@ -1589,6 +1375,27 @@ test("an unsteerable queued send is removed definitively", async () => {
           call.value.id === "queued-message",
       ),
     );
+  } finally {
+    await harness.stop();
+  }
+});
+
+test("queue removal errors are ambiguous", async () => {
+  const harness = await createHarness({
+    suppressDelivery: true,
+    queuePromptOnSend: true,
+    removeQueuedError: true,
+  });
+  try {
+    await harness.request("remove-error-send", {
+      kind: "send",
+      prompt: "remove error",
+      mode: "immediate",
+      dedupeKey: "remove-error-send",
+    });
+    const receipt = await harness.receipt("failed", "remove-error-send");
+    assert.equal(receipt.ambiguousSideEffect, true);
+    assert.match(receipt.error, /queue recovery did not complete/);
   } finally {
     await harness.stop();
   }
@@ -1741,247 +1548,6 @@ test("a delayed queue mutation settles before an ambiguous receipt permits retry
   }
 });
 
-test("a compact continuation observed in the FIFO fails ambiguously", async () => {
-  const harness = await createHarness({ delivery: "queued" });
-  try {
-    await harness.request("queued-compact-continuation", {
-      kind: "compact",
-      customInstructions: "queued continuation rejection",
-      continuationPrompt: "must not enter FIFO",
-      dedupeKey: "queued-compact",
-    });
-    const receipt = await harness.receipt(
-      "failed",
-      "queued-compact-continuation",
-    );
-    assert.equal(receipt.ambiguousSideEffect, true);
-    assert.match(receipt.error, /compact continuation entered the FIFO queue/);
-    assert.equal(receipt.result.compacted, true);
-    assert.equal(receipt.result.continuationAccepted, true);
-    assert.equal(receipt.result.continuationDelivery, "queued");
-  } finally {
-    await harness.stop();
-  }
-});
-
-test("a compact continuation may drain naturally into an idle turn", async () => {
-  const harness = await createHarness({
-    suppressDelivery: true,
-    queuePromptOnSend: true,
-    drainQueuedAfterSendNowMs: 20,
-  });
-  try {
-    await harness.request("natural-drain-compact", {
-      kind: "compact",
-      customInstructions: "natural drain proof",
-      continuationPrompt: "nonce-bearing natural drain",
-      dedupeKey: "natural-drain-compact",
-    });
-    const receipt = await harness.receipt("completed", "natural-drain-compact");
-    assert.equal(receipt.result.continuationAccepted, true);
-    assert.equal(receipt.result.continuationDelivery, "idle");
-    const queueCalls = await harness.calls();
-    assert.equal(
-      queueCalls.some((call) => call.kind === "queue.sendNow"),
-      true,
-    );
-    assert.equal(
-      queueCalls.some((call) => call.kind === "queue.removeAt"),
-      false,
-    );
-  } finally {
-    await harness.stop();
-  }
-});
-
-test("natural idle delivery remains valid through the confirmation deadline", async () => {
-  const harness = await createHarness({
-    suppressDelivery: true,
-    queuePromptOnSend: true,
-    drainQueuedAfterSendNowMs: 180,
-  });
-  try {
-    await harness.request("late-natural-drain-compact", {
-      kind: "compact",
-      customInstructions: "late natural drain proof",
-      continuationPrompt: "nonce-bearing late natural drain",
-      dedupeKey: "late-natural-drain-compact",
-    });
-    const receipt = await harness.receipt(
-      "completed",
-      "late-natural-drain-compact",
-    );
-    assert.equal(receipt.result.continuationAccepted, true);
-    assert.equal(receipt.result.continuationDelivery, "idle");
-    assert.equal(
-      (await harness.calls()).some((call) => call.kind === "queue.removeAt"),
-      false,
-    );
-  } finally {
-    await harness.stop();
-  }
-});
-
-test("a continuation event while its exact queue item remains is ambiguous", async () => {
-  const harness = await createHarness({
-    suppressDelivery: true,
-    queuePromptOnSend: true,
-    drainQueuedAfterSendNowMs: 20,
-    retainQueuedOnDrain: true,
-    removeQueued: true,
-  });
-  try {
-    await harness.request("event-item-remains", {
-      kind: "compact",
-      customInstructions: "event item remains proof",
-      continuationPrompt: "nonce-bearing retained item",
-      dedupeKey: "event-item-remains",
-    });
-    const receipt = await harness.receipt("failed", "event-item-remains");
-    assert.equal(receipt.ambiguousSideEffect, true);
-    assert.match(receipt.error, /removal raced with delivery/);
-    assert.equal(receipt.result.continuationDelivery, "idle");
-  } finally {
-    await harness.stop();
-  }
-});
-
-test("a still-pending continuation is removed only after the delivery deadline", async () => {
-  const harness = await createHarness({
-    suppressDelivery: true,
-    queuePromptOnSend: true,
-    removeQueued: true,
-  });
-  try {
-    await harness.request("remove-still-pending", {
-      kind: "compact",
-      customInstructions: "remove still pending proof",
-      continuationPrompt: "nonce-bearing still pending",
-      dedupeKey: "remove-still-pending",
-    });
-    const receipt = await harness.receipt("completed", "remove-still-pending");
-    assert.equal(receipt.result.compacted, true);
-    assert.equal(receipt.result.continuationAccepted, false);
-    assert.match(receipt.result.continuationError, /did not drain/);
-  } finally {
-    await harness.stop();
-  }
-});
-
-test("failed continuation queue removal is ambiguous", async () => {
-  const harness = await createHarness({
-    suppressDelivery: true,
-    queuePromptOnSend: true,
-  });
-  try {
-    await harness.request("remove-false-compact", {
-      kind: "compact",
-      customInstructions: "remove false proof",
-      continuationPrompt: "nonce-bearing remove false",
-      dedupeKey: "remove-false-compact",
-    });
-    const receipt = await harness.receipt("failed", "remove-false-compact");
-    assert.equal(receipt.ambiguousSideEffect, true);
-    assert.match(receipt.error, /removal raced with delivery/);
-  } finally {
-    await harness.stop();
-  }
-});
-
-test("continuation queue removal errors are ambiguous", async () => {
-  const harness = await createHarness({
-    suppressDelivery: true,
-    queuePromptOnSend: true,
-    removeQueuedError: true,
-  });
-  try {
-    await harness.request("remove-error-compact", {
-      kind: "compact",
-      customInstructions: "remove error proof",
-      continuationPrompt: "nonce-bearing remove error",
-      dedupeKey: "remove-error-compact",
-    });
-    const receipt = await harness.receipt("failed", "remove-error-compact");
-    assert.equal(receipt.ambiguousSideEffect, true);
-    assert.match(receipt.error, /queue recovery did not complete/);
-  } finally {
-    await harness.stop();
-  }
-});
-
-test("a continuation queue item disappearing without an event is ambiguous", async () => {
-  const harness = await createHarness({
-    suppressDelivery: true,
-    queuePromptOnSend: true,
-    drainQueuedAfterSendNowMs: 20,
-    suppressDrainDelivery: true,
-  });
-  try {
-    await harness.request("disappear-without-event", {
-      kind: "compact",
-      customInstructions: "disappear without event proof",
-      continuationPrompt: "nonce-bearing disappeared item",
-      dedupeKey: "disappear-without-event",
-    });
-    const receipt = await harness.receipt("failed", "disappear-without-event");
-    assert.equal(receipt.ambiguousSideEffect, true);
-    assert.match(receipt.error, /disappeared without a confirmed delivery/);
-  } finally {
-    await harness.stop();
-  }
-});
-
-test("a delivery event arriving after queue removal is ambiguous", async () => {
-  const harness = await createHarness({
-    suppressDelivery: true,
-    queuePromptOnSend: true,
-    removeQueued: true,
-    lateDeliveryAfterRemoveMs: 10,
-  });
-  try {
-    await harness.request("late-after-removal", {
-      kind: "compact",
-      customInstructions: "late after removal proof",
-      continuationPrompt: "nonce-bearing late event",
-      dedupeKey: "late-after-removal",
-    });
-    const receipt = await harness.receipt("failed", "late-after-removal");
-    assert.equal(receipt.ambiguousSideEffect, true);
-    assert.match(receipt.error, /removal raced with delivery/);
-  } finally {
-    await harness.stop();
-  }
-});
-
-test("a failed compaction completion never releases its continuation", async () => {
-  const harness = await createHarness({
-    compactEventSuccess: false,
-    delivery: "idle",
-  });
-  try {
-    await harness.request("failed-compact-completion", {
-      kind: "compact",
-      customInstructions: "failed completion proof",
-      continuationPrompt: "must not be sent",
-      dedupeKey: "failed-compact-completion",
-    });
-    const receipt = await harness.receipt("failed", "failed-compact-completion");
-    assert.match(
-      receipt.error,
-      /session history compaction completion reported failure/,
-    );
-    assert.equal(
-      (await harness.calls()).some(
-        (call) =>
-          call.kind === "send" && call.value.prompt === "must not be sent",
-      ),
-      false,
-    );
-  } finally {
-    await harness.stop();
-  }
-});
-
 test("extension reload receipt is durable before the extension exits", async () => {
   const harness = await createHarness({ exitOnReload: true });
   try {
@@ -2035,8 +1601,9 @@ test("a replacement extension recovers staged claims without duplicating ambiguo
     const ambiguousRequest = {
       id: "ambiguous-recovery",
       target: { sessionId: "retired-session", generation: "dead-generation" },
-      kind: "compact",
-      customInstructions: "ambiguous compact",
+      kind: "send",
+      prompt: "ambiguous send",
+      mode: "immediate",
     };
     const foreignClaimedRequest = {
       id: "foreign-claimed",

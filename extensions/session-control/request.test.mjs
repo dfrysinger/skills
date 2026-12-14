@@ -6,6 +6,8 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { resolveSessionControlRoot } from "./storage-root.mjs";
+
 const requestCli = join(dirname(fileURLToPath(import.meta.url)), "request.mjs");
 
 async function waitForRequest(root) {
@@ -128,14 +130,20 @@ test("writes an immediate send request and accepts its receipt", async () => {
 });
 
 test("deprecated root selection is used and recorded by the request process", async () => {
-  const root = await mkdtemp(join(tmpdir(), "session-control-legacy-request-"));
+  const home = await mkdtemp(join(tmpdir(), "session-control-legacy-request-"));
   try {
+    const { root: legacyRoot } = resolveSessionControlRoot({
+      env: {},
+      home,
+      exists: () => true,
+    });
+    await mkdir(legacyRoot, { recursive: true });
     const child = spawn(process.execPath, [requestCli, "send"], {
       env: Object.fromEntries(
         Object.entries({
           ...process.env,
+          HOME: home,
           COPILOT_SESSION_CONTROL_DIR: undefined,
-          COPILOT_SESSION_INBOX_DIR: root,
         }).filter(([, value]) => value !== undefined),
       ),
     });
@@ -146,17 +154,17 @@ test("deprecated root selection is used and recorded by the request process", as
     const code = await new Promise((resolve) => child.on("exit", resolve));
 
     assert.equal(code, 64);
-    assert.match(stderr, /COPILOT_SESSION_INBOX_DIR is deprecated/);
-    const entries = await diagnosticEntries(root);
+    assert.match(stderr, /deprecated session-control storage root/);
+    const entries = await diagnosticEntries(legacyRoot);
     assert.ok(
       entries.some(
         (entry) =>
           entry.event === "storage.deprecated" &&
-          entry.source === "deprecated-env",
+          entry.source === "deprecated-default",
       ),
     );
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rm(home, { recursive: true, force: true });
   }
 });
 

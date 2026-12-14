@@ -41,21 +41,14 @@ function usage(message) {
     console.error(`session-control-request: ${message}`);
   }
   console.error(
-    "usage: request.mjs <send|autopilot|compact|reload-extensions> (--target-name NAME | --target-tmux NAME | --target-session ID) [options]",
+    "usage: request.mjs <send|autopilot|reload-extensions> (--target-name NAME | --target-tmux NAME | --target-session ID) [options]",
   );
   process.exit(64);
 }
 
 function parseArgs(argv) {
   const [kind, ...rest] = argv;
-  if (
-    ![
-      "send",
-      "autopilot",
-      "compact",
-      "reload-extensions",
-    ].includes(kind)
-  ) {
+  if (!["send", "autopilot", "reload-extensions"].includes(kind)) {
     usage("invalid request kind");
   }
   const options = { kind };
@@ -221,18 +214,6 @@ switch (options.kind) {
       await readRequiredFile(options["prompt-file"], "--prompt-file")
     ).replace(/(?:\r?\n)+$/, "");
     if (!request.prompt) usage("--prompt-file must contain a non-empty objective");
-    break;
-  case "compact":
-    request.customInstructions = await readRequiredFile(
-      options["instructions-file"],
-      "--instructions-file",
-    );
-    if (options["continuation-file"]) {
-      request.continuationPrompt = await readRequiredFile(
-        options["continuation-file"],
-        "--continuation-file",
-      );
-    }
     break;
   case "reload-extensions":
     break;
