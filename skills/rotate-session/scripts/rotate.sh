@@ -148,6 +148,19 @@ HOST_COMMAND="$(ps -ww -o command= -p "$HOST_PID" 2>/dev/null || true)"
 HOST_OPTIONS="${HOST_COMMAND%% --interactive *}"
 HOST_OPTIONS="${HOST_OPTIONS%% -i *}"
 PERMISSION_FLAG=""
+PREFER_VERSION=""
+set_prefer_version() {
+  case "$1" in
+    [0-9]*)
+      case "$1" in
+        *[!0-9A-Za-z.-]*) ;;
+        *) PREFER_VERSION="$1"; return 0 ;;
+      esac
+      ;;
+  esac
+  echo "rotate.sh: current Copilot launch has an invalid --prefer-version value: $1" >&2
+  exit 1
+}
 set -f
 set -- $HOST_OPTIONS
 [ "$#" -gt 0 ] && shift
@@ -174,6 +187,18 @@ while [ "$#" -gt 0 ]; do
       esac
       ;;
     --mode=interactive|--mode=plan|--mode=autopilot|--autopilot)
+      shift
+      ;;
+    --prefer-version)
+      [ "$#" -ge 2 ] || {
+        echo "rotate.sh: current Copilot launch has an incomplete --prefer-version option" >&2
+        exit 1
+      }
+      set_prefer_version "$2"
+      shift 2
+      ;;
+    --prefer-version=*)
+      set_prefer_version "${1#--prefer-version=}"
       shift
       ;;
     --session-id|--new-session-id|--name|-C)
@@ -241,7 +266,9 @@ LAUNCH_EXIT="$RECOVERY_FILE.launch-exit"
   printf 'export PATH=%q\n' "$PATH"
   printf 'trap '\''status=$?; printf "%%s\\n" "$status" > %q'\'' EXIT\n' "$LAUNCH_EXIT"
   printf 'prompt=$(cat -- %q)\n' "$RECOVERY_FILE"
-  printf '%q --new-session-id=%q --name=%q' "$COPILOT_BIN" "$NEW" "$PANE_NAME"
+  printf '%q' "$COPILOT_BIN"
+  [ -z "$PREFER_VERSION" ] || printf ' --prefer-version %q' "$PREFER_VERSION"
+  printf ' --new-session-id=%q --name=%q' "$NEW" "$PANE_NAME"
   [ -z "$PERMISSION_FLAG" ] || printf ' %q' "$PERMISSION_FLAG"
   [ -z "$AGENT_MODE" ] || printf ' --mode %q' "$AGENT_MODE"
   printf ' -C %q --interactive "$prompt" 2> >(tee -a %q >&2)\n' "$PANE_CWD" "$LOG"
