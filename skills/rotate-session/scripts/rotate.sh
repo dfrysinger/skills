@@ -148,6 +148,8 @@ HOST_COMMAND="$(ps -ww -o command= -p "$HOST_PID" 2>/dev/null || true)"
 # ps joins argv with spaces, so the prompt and anything after it cannot be
 # recovered; everything before it is kept except options the launcher sets.
 HOST_OPTIONS="${HOST_COMMAND%% --interactive *}"
+HOST_OPTIONS="${HOST_OPTIONS%% --interactive=*}"
+HOST_OPTIONS="${HOST_OPTIONS%% --prompt=*}"
 HOST_OPTIONS="${HOST_OPTIONS%% -i *}"
 HOST_OPTIONS="${HOST_OPTIONS%% --prompt *}"
 HOST_OPTIONS="${HOST_OPTIONS%% -p *}"

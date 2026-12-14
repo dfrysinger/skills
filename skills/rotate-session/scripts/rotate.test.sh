@@ -559,7 +559,7 @@ fi
 grep -Fq 'could not open rotation log; original prompt retained' "$ROOT/log.out"
 [ -f "$log_input" ]
 
-export MOCK_PS_COMMAND="$ROOT/bin/copilot --remote --deny-tool shell --prefer-version=1.0;touch --model test-model --resume old-options -C /elsewhere -i do the old task --after-prompt"
+export MOCK_PS_COMMAND="$ROOT/bin/copilot --remote --deny-tool shell --prefer-version=1.0;touch --model test-model --resume old-options -C /elsewhere --interactive=do -i the old task --after-prompt"
 IFS=$'\t' read -r options_state options_log < <(
   start_rotation old-options options 'continue retired session old-options'
 )
@@ -576,7 +576,7 @@ options_argv="$(node -e '
 printf '%s\n' "$options_argv" | grep -Fxq -- '--prefer-version=1.0;touch'
 printf '%s\n' "$options_argv" | grep -Fxq -- 'shell'
 printf '%s\n' "$options_argv" | grep -Fxq -- 'test-model'
-if printf '%s\n' "$options_argv" | grep -Eqx -- '--remote|--resume|old-options|/elsewhere|do|--after-prompt'; then
+if printf '%s\n' "$options_argv" | grep -Eqx -- '--remote|--resume|old-options|/elsewhere|--interactive=do|-i|the|--after-prompt'; then
   echo "launcher kept an option it must drop" >&2
   exit 1
 fi
