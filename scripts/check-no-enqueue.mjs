@@ -7,6 +7,10 @@ import { fileURLToPath } from "node:url";
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const scanRoots = ["extensions", "skills", "scripts"];
 const runtimeExtensions = new Set([".js", ".mjs", ".sh", ".ts"]);
+// Self-compact must run after the current turn ends and before autopilot
+// continues. Queuing /compact and its continuation is the only public way to
+// get that order, so this one file is exempt. See INV-001 in INVARIANTS.md.
+const queuedByDesign = new Set(["extensions/self-compact/tool.mjs"]);
 const forbidden = [
   {
     pattern: /\bcommands\s*(?:\?\.|\.)\s*enqueue\s*\(/,
@@ -84,6 +88,7 @@ for (const scanRoot of scanRoots) {
     const repoPath = relative(root, path);
     if (
       path === fileURLToPath(import.meta.url) ||
+      queuedByDesign.has(repoPath) ||
       !runtimeExtensions.has(extname(path)) ||
       /\.test\.(?:js|mjs|sh|ts)$/.test(path)
     ) {
@@ -100,4 +105,4 @@ if (violations.length) {
   process.exit(1);
 }
 
-console.log("INV-001 passed: no runtime skill or extension uses queued Copilot delivery.");
+console.log("INV-001 passed: only the documented self-compact exception uses queued Copilot delivery.");

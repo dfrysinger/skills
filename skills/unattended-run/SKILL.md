@@ -75,10 +75,9 @@ preserved. This is expected and is **NOT a blocker**:
 - The SDK request bypasses the native message FIFO. Run the helper detached and
   end the current turn; its 360-second maximum confirmation wait preserves the
   handoff budget and prevents an unbounded watcher. To self-compact during a run,
-  use `self-compact`, which queues the compact and arms a watcher that submits
-  continuation only after the session's `summary_count` proves compaction
-  landed. Then end your turn. Selected autopilot mode alone does not reliably
-  create the post-compact turn.
+  use `self-compact`, which queues the compact and one continuation behind the
+  current turn. Then end your turn. Selected autopilot mode alone does not
+  reliably create the post-compact turn.
 - The run does **not** need `/autopilot` to proceed — event-driven re-briefs
   and the two reminders keep it on course.
 
@@ -516,12 +515,11 @@ Drop: Planning history and tool output already captured by the charter.
 After compaction: Continue this charter at step 3, invoke the objective as the last action of that turn, then end the turn so it fires; do not compact again.
 ```
 
-Call `self_compact` with that one `brief` argument as the final action. The
-extension arms and hands off to its detached verifier, which authorizes after
-tool completion, submits the compact, and resumes only after the matching
-compaction event and checkpoint land. The charter check remains the durable
-recovery path and the hourly nudge drives progress. Missing either reminder
-or the verifier makes the handoff incomplete.
+Call `self_compact` with that one `brief` argument as the final action and end
+the turn. The compact runs when the turn ends, and the queued continuation
+resumes work after it. The charter check remains the durable recovery path and
+the hourly nudge drives progress. A missing reminder or a failed queue result
+makes the handoff incomplete.
 
 Use `/new` instead only if the planning conversation must remain separately
 resumable. It starts a fresh session, so the new-session prompt itself must
