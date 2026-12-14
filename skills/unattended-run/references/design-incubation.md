@@ -45,8 +45,8 @@ Persist a concise objective body without a slash-command prefix:
 > action remains.
 
 Include the persisted integer cycle in the objective text. Each resumed cycle
-increments and persists it before delivery, creating a new canonical objective
-and deduplication identity.
+increments and persists it before delivery, so every cycle's objective text is
+distinct.
 
 ## Reminder
 
@@ -78,9 +78,8 @@ missing. If an unrelated native objective is active, leave it in place and
 follow its governing process or an explicit user redirect.
 
 Deliver the objective through `scripts/enqueue-autopilot.sh` as the final tool
-action of the turn. Require its receipt to prove the exact cycle's native
-objective and `idle` or `steering` activation. A completed receipt for an older
-cycle does not activate the new cycle.
+action of the turn. A successful exit means the native `/autopilot` command
+accepted this cycle's objective; an earlier cycle's handoff does not count.
 
 ## User-only suspension
 
@@ -94,7 +93,7 @@ When a genuine user-only decision leaves no independent action ready:
 
 After a later user turn makes work ready, set status to `active`, increment and
 persist the cycle, recreate any missing reminder, and deliver the new objective.
-Do not accept an older deduplicated receipt as activation.
+An earlier cycle's handoff does not count as delivering the new one.
 
 ## Approval and handoff
 
@@ -113,8 +112,7 @@ When an existing instruction authorizes implementation:
    four-hour charter reminders before stopping the design reminder;
 6. persist an `implementation_objective_handoff` record in the implementation
    charter with a unique `handoff_id`, `status: prepared`, the objective file,
-   target session, the SDK request's canonical deduplication identity, and
-   `receipt: null`;
+   and the target session;
 7. verify the normal pair for that implementation charter is live and the
    design reminder is absent, leaving unrelated schedules untouched;
 8. persist `approved`; and
@@ -129,32 +127,12 @@ If implementation-objective delivery is interrupted after the normal pair is
 live, keep that pair and leave the design reminder stopped. A normal reminder
 repairs the handoff from its durable state:
 
-- for `prepared`, first verify native objective state and inspect the SDK
-  request store using the recorded deduplication identity. Record a matching
-  in-flight request as `submitted`; when no matching request or active
-  objective exists, submit it once. The SDK deduplication identity makes a
-  concurrent original submission converge on the same request;
-- for `submitted`, wait for its receipt to become terminal, then verify native
-  objective state; and
-- record `resolved` with the terminal receipt when delivery is confirmed.
+- record `resolved` once the session has received the objective, either as
+  the autopilot objective prompt or as an objective-updated notice;
+- otherwise, if the record is not yet `retried`, record `retried` and rerun
+  the helper as the final action of the turn; and
+- if the record is already `retried`, print the paste fallback as the final
+  response and record `fallback_printed`.
 
-After a terminal failed receipt, verify the exact canonical objective and
-require native activation evidence of `idle` or `steering` before recording
-`resolved`. Objective presence without that activation proof is not resolved.
-Otherwise preserve the receipt, persist `fallback_pending` with the exact
-fallback text, a unique `fallback_notice_id` derived from the handoff ID and
-terminal receipt digest, and the digest of the complete fallback text after
-that notice ID is included. Record the pending event or turn identity, then
-print that exact fallback as the final response.
-
-On a later tick, reconcile `fallback_pending` against the session transcript.
-Record `fallback_delivered` only when a delivered assistant turn after the
-pending event contains the same `fallback_notice_id` and hashing that delivered
-fallback text produces the persisted digest. An earlier identical fallback
-cannot satisfy the current handoff. When delivery is absent or cannot be
-proved, print the same identified fallback again and leave `fallback_pending`;
-this favors an occasional duplicate over losing the only recovery instruction.
-Never
-automatically retry a terminal failure with the same deduplication identity;
-an `ambiguousSideEffect` receipt permanently blocks that identity. Never wait
-for a receipt that was not submitted.
+Sending the same objective again only updates it in place, so an occasional
+duplicate handoff is harmless.

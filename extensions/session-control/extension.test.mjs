@@ -415,12 +415,6 @@ export async function joinSession() {
           return {success: true, tokensRemoved: 11, messagesRemoved: 3};
         },
       },
-      workspaces: {
-        async readAutopilotObjective() {
-          record("autopilot-objective.read", {});
-          return {content: state().autopilotObjective ?? null};
-        },
-      },
       commands: {
         async invoke(options) {
           record("command.invoke", options);
@@ -428,28 +422,8 @@ export async function joinSession() {
           if (current.rejectCommandAfterRecord) {
             throw new Error("mock transport lost the accepted command response");
           }
-          if (
-            options.name === "autopilot" &&
-            !current.suppressAutopilotObjective
-          ) {
-            const objective = options.input;
-            writeFileSync(
-              process.env.MOCK_STATE,
-              JSON.stringify({
-                ...current,
-                autopilotObjective: JSON.stringify({
-                  version: 1,
-                  nextId: 2,
-                  current: {
-                    id: 1,
-                    objective,
-                    status: "active",
-                    autopilotOrigin: "objective",
-                    turnCount: 0,
-                  },
-                }),
-              }) + "\\n",
-            );
+          if (current.autopilotResultKind) {
+            return {kind: current.autopilotResultKind};
           }
           if (current.activeAutopilot) {
             return {kind: "text", text: "Autopilot objective updated."};
@@ -539,8 +513,6 @@ syncBuiltinESMExports();
         initialState.useDeprecatedConfiguration ? undefined : "500",
       COPILOT_SESSION_INBOX_CONFIRM_TIMEOUT_MS:
         initialState.useDeprecatedConfiguration ? "500" : undefined,
-      COPILOT_SESSION_INBOX_AUTOPILOT_CONFIRM_TIMEOUT_MS:
-        initialState.useDeprecatedConfiguration ? "700" : undefined,
       COPILOT_SESSION_INBOX_ROTATION_BARRIER:
         initialState.useDeprecatedConfiguration
           ? legacyRotationBarrier
@@ -921,45 +893,29 @@ test("recipient extension submits SDK work and preserves phase state", async () 
         .receipt("failed", "autopilot-objective")
         .then((receipt) => assert.fail(JSON.stringify(receipt))),
     ]);
-    assert.equal(autopilotReceipt.result.objectiveSet, true);
-    assert.equal(autopilotReceipt.result.objectiveStatus, "active");
-    assert.equal(autopilotReceipt.result.activation, "idle");
-    assert.equal(autopilotReceipt.result.idleDelivery, true);
-    const autopilotCalls = (await harness.calls()).filter((call) =>
-      ["command.invoke", "autopilot-objective.read"].includes(call.kind),
+    assert.equal(autopilotReceipt.result.commandInvoked, true);
+    assert.equal(autopilotReceipt.result.resultKind, "agent-prompt");
+    assert.match(autopilotReceipt.result.messageId, /^message-/);
+    const autopilotCalls = await harness.calls();
+    const invokeIndex = autopilotCalls.findIndex(
+      (call) =>
+        call.kind === "command.invoke" &&
+        call.value.input === "finish the durable objective\nand verify its result",
     );
-    assert.deepEqual(autopilotCalls.slice(-2), [
-      {
-        kind: "command.invoke",
-        value: {
-          name: "autopilot",
-          input: "finish the durable objective\nand verify its result",
-        },
-      },
-      { kind: "autopilot-objective.read", value: {} },
-    ]);
-
-    await harness.setState({ idleCounter: 2 });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await harness.setState({ suppressAutopilotObjective: true });
-    await harness.request("autopilot-unconfirmed", {
-      kind: "autopilot",
-      prompt: "a different objective that never persists",
-      dedupeKey: "autopilot-unconfirmed",
+    assert.deepEqual(autopilotCalls[invokeIndex].value, {
+      name: "autopilot",
+      input: "finish the durable objective\nand verify its result",
     });
-    const unconfirmedObjective = await harness.receipt(
-      "failed",
-      "autopilot-unconfirmed",
-    );
-    assert.equal(unconfirmedObjective.ambiguousSideEffect, true);
+    const autopilotSend = autopilotCalls
+      .slice(invokeIndex + 1)
+      .find((call) => call.kind === "send");
+    assert.equal(autopilotSend.value.mode, "immediate");
+    assert.equal(autopilotSend.value.agentMode, "autopilot");
     assert.match(
-      unconfirmedObjective.error,
-      /did not establish the requested objective/,
+      autopilotSend.value.prompt,
+      /finish the durable objective\nand verify its result/,
     );
-    await harness.setState({
-      suppressAutopilotObjective: false,
-      idleCounter: 3,
-    });
+    await harness.setState({ idleCounter: 3 });
 
     await new Promise((resolve) => setTimeout(resolve, 350));
     await harness.setState({ processing: true, active: true, pending: 2 });
@@ -1014,11 +970,9 @@ test("recipient extension submits SDK work and preserves phase state", async () 
       dedupeKey: "busy-autopilot",
     });
     const busyAutopilot = await harness.receipt("completed", "busy-autopilot");
-    assert.equal(busyAutopilot.result.objectiveSet, true);
-    assert.equal(busyAutopilot.result.delivery, "steering");
-    assert.equal(busyAutopilot.result.queuedDelivery, false);
     assert.equal(busyAutopilot.result.commandInvoked, true);
-    assert.equal(busyAutopilot.result.objectiveUpdatedInPlace, true);
+    assert.equal(busyAutopilot.result.resultKind, "text");
+    assert.equal(busyAutopilot.result.message, "Autopilot objective updated.");
     assert.ok(
       (await harness.calls()).some(
         (call) =>
@@ -1055,52 +1009,19 @@ test("recipient extension submits SDK work and preserves phase state", async () 
     );
     await harness.setState({
       activeAutopilot: false,
-      delivery: "idle",
-      autopilotObjective: JSON.stringify({
-        version: 1,
-        nextId: 2,
-        current: {
-          id: 1,
-          objective: "execute the objective during active work",
-          status: "paused",
-          pauseReason: "resumed_session",
-        },
-      }),
+      autopilotResultKind: "select",
     });
-    await harness.request("busy-autopilot-resumed", {
+    await harness.request("unsupported-autopilot", {
       kind: "autopilot",
-      prompt: "execute the objective during active work",
-      dedupeKey: "busy-autopilot",
+      prompt: "reject an unsupported command result",
     });
-    const resumedAutopilot = await harness.receipt(
-      "completed",
-      "busy-autopilot-resumed",
+    const unsupportedAutopilot = await harness.receipt(
+      "failed",
+      "unsupported-autopilot",
     );
-    assert.equal(resumedAutopilot.deduplicated, false);
-    assert.equal(resumedAutopilot.result.objectiveStatus, "active");
-    assert.equal(
-      (await harness.calls()).filter(
-        (call) =>
-          call.kind === "command.invoke" &&
-          call.value.name === "autopilot" &&
-          call.value.input === "execute the objective during active work",
-      ).length,
-      2,
-    );
+    assert.match(unsupportedAutopilot.error, /unsupported result select/);
     await harness.setState({
-      activeAutopilot: false,
-      delivery: "queued",
-    });
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await harness.request("queued-autopilot", {
-      kind: "autopilot",
-      prompt: "reject a queued objective activation",
-      dedupeKey: "queued-autopilot",
-    });
-    const queuedAutopilot = await harness.receipt("failed", "queued-autopilot");
-    assert.equal(queuedAutopilot.ambiguousSideEffect, true);
-    assert.match(queuedAutopilot.error, /started with queued delivery/);
-    await harness.setState({
+      autopilotResultKind: undefined,
       processing: false,
       active: false,
       pending: 0,
@@ -1383,6 +1304,13 @@ test("recipient extension submits SDK work and preserves phase state", async () 
       idleCounter: 17,
     });
     await new Promise((resolve) => setTimeout(resolve, 100));
+    // Start just after a heartbeat tick so stale-claim recovery, which shares
+    // its 5s cadence, cannot finish this claim before the blocked retry runs.
+    const heartbeatBefore = (await harness.currentHeartbeat()).updatedAt;
+    await waitFor(async () => {
+      const heartbeat = await harness.currentHeartbeat();
+      return heartbeat.updatedAt !== heartbeatBefore ? heartbeat : undefined;
+    }, "next heartbeat tick");
     await harness.request("compact-receipt-failure", {
       kind: "compact",
       customInstructions: "receipt failure proof",
@@ -1560,7 +1488,6 @@ test("deprecated extension configuration remains operational", async () => {
     );
     const started = diagnostics.find((entry) => entry.event === "extension.started");
     assert.equal(started.confirmationTimeoutMs, 500);
-    assert.equal(started.autopilotConfirmationTimeoutMs, 700);
 
     await writeFile(harness.legacyRotationBarrier, "rotating\n");
     await harness.request("legacy-rotation-barrier-send", {

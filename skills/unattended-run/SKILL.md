@@ -47,24 +47,22 @@ course:
   same-session compact.**
 - An **optional `/autopilot` objective** that drives the *what* until the agent
   determines the task is complete. A detached request asks the session-control
-  extension to invoke the native `/autopilot` command directly, then reads the
-  native objective state back to prove the exact objective was established.
-  Fall back to printing it when that handoff is unavailable.
+  extension to invoke the native `/autopilot` command directly. The handoff
+  succeeds when that command is accepted. Fall back to printing the objective
+  when the handoff is unavailable.
 
 ## Critical: use the session SDK, not terminal input
 
 The objective handoff is not a terminal slash-command injection. The bundled
 helper calls `extensions/session-control/request.mjs autopilot`. The target
-extension invokes the bounded native `/autopilot` command through the SDK
-without waiting for idle. An idle session starts the returned native prompt
-through immediate SDK delivery; an active autopilot session updates its
-objective in place. The extension then reads the resulting native objective
-state back, confirms its canonical text exactly, confirms idle or steering
-activation, and writes a durable completed or failed receipt.
-The request removes only trailing line-ending bytes because the native command
-parser removes them before storing objective state; interior line structure is
-preserved. The request CLI derives deduplication from that canonical text and
-the resolved session ID. This is expected and is **NOT a blocker**:
+extension invokes the native `/autopilot` command through the SDK without
+waiting for idle. When the command returns an agent prompt, as it does for an
+idle session, the extension sends that prompt immediately in autopilot mode.
+When it returns a text result, as it does while autopilot is already working,
+the command has already updated the objective and nothing more is sent. Either
+way the extension writes a completed or failed receipt. The request removes
+only trailing line endings from the objective; interior line structure is
+preserved. This is expected and is **NOT a blocker**:
 
 - Do **not** stop, and do **not** ask the user to restart or relaunch the CLI.
 - Never put `/allow-all` in the objective or otherwise change permissions;
@@ -566,20 +564,10 @@ manage_schedule action=create interval=4h \
   gate, and ALL independent ready scopes. Repair stale, missing, duplicated,
   or inconsistent state without disturbing live proof. If the charter records
   an unresolved implementation-objective handoff, repair it from its durable
-  state. For `prepared`, verify native objective state and inspect the SDK
-  request store by its recorded deduplication identity; record a matching
-  request as `submitted`, or submit once when no request or active objective
-  exists. For `submitted`, wait for the receipt to become terminal. Record
-  `resolved` only after the exact objective has native `idle` or `steering`
-  activation evidence. After a terminal failed receipt without that proof,
-  persist `fallback_pending` with the exact fallback, digest, a unique notice
-  ID derived from the handoff and terminal receipt, and the pending event
-  identity; include the notice ID and print it as the final response. On a
-  later tick, record `fallback_delivered` only after a delivered assistant turn
-  after that event contains the same notice ID and hashing its exact fallback
-  text matches the persisted digest; otherwise repeat it and keep
-  `fallback_pending`. Never automatically retry
-  the same deduplication identity, including an `ambiguousSideEffect` receipt. Time alone never
+  state: record `resolved` once this session has received the objective;
+  if it is not yet `retried`, record `retried` and rerun the handoff helper as
+  the final action; if it is already `retried`, print the paste fallback and
+  record `fallback_printed`. Time alone never
   triggers a full re-brief or constraint challenge. When the shared
   Definition of Done is verified,
   stop BOTH registered schedules and every duplicate pointed at this
@@ -599,21 +587,10 @@ manage_schedule action=create interval=1h \
   concrete new blocker, use one bounded rubber-duck pass to find a
   distinguishing next action; do not repeat unchanged brainstorms.
   If an unresolved implementation-objective handoff is already recorded,
-  repair it from its durable state. For `prepared`, verify native objective
-  state and inspect the SDK request store by its recorded deduplication
-  identity; record a matching request as `submitted`, or submit once when no
-  request or active objective exists. For `submitted`, wait for the receipt to
-  become terminal. Record `resolved` only after the exact objective has native
-  `idle` or `steering` activation evidence. After a terminal failed receipt
-  without that proof, persist `fallback_pending` with the exact fallback,
-  digest, a unique notice ID derived from the handoff and terminal receipt, and
-  the pending event identity; include the notice ID and print it as the final
-  response. On a later tick, record `fallback_delivered` only after a delivered
-  assistant turn after that event contains the same notice ID and hashing its
-  exact fallback text matches the persisted digest; otherwise repeat it and
-  keep `fallback_pending`. Never automatically retry the same deduplication
-  identity, including an
-  `ambiguousSideEffect` receipt.
+  repair it from its durable state: record `resolved` once this session has
+  received the objective; if it is not yet `retried`, record `retried` and
+  rerun the handoff helper as the final action; if it is already `retried`,
+  print the paste fallback and record `fallback_printed`.
   Preserve live-proof ownership, immutable first outcomes, and normal
   proof and promotion gates. When the shared Definition of Done is
   verified, stop BOTH registered schedules and verify absence.
@@ -665,11 +642,11 @@ launching it. The helper executes:
 autopilot --target-session ID or --target-tmux NAME --prompt-file FILE
 ```
 
-It rejects empty, slash-prefixed, permission-changing, or unresolved objectives;
-caps the receipt wait at 360 seconds; requires the SDK receipt to prove both
-`objectiveSet: true` and `delivery: "idle"` or `"steering"`; preserves the request output and objective under
-`~/.copilot/autopilot-enqueue/`; and notifies the user if delivery cannot be
-confirmed. The session-control extension also retains its JSON request receipt.
+It rejects empty, slash-prefixed, permission-changing, or unresolved objectives
+and caps the receipt wait at 360 seconds. It succeeds when the native
+`/autopilot` command is accepted. It prints the session-control request and
+receipt paths, exits with the request's status, and notifies the user on
+failure. The session-control extension keeps its JSON request receipt.
 
 If neither target can be identified or the request helper is unavailable,
 print this fallback and

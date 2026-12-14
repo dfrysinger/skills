@@ -48,20 +48,6 @@ const confirmationTimeoutMs =
   configuredConfirmationTimeoutMs > 0
     ? configuredConfirmationTimeoutMs
     : 10_000;
-const configuredAutopilotConfirmationTimeoutMs = Number.parseInt(
-  process.env.COPILOT_SESSION_CONTROL_AUTOPILOT_CONFIRM_TIMEOUT_MS ??
-    process.env.COPILOT_SESSION_INBOX_AUTOPILOT_CONFIRM_TIMEOUT_MS ??
-    process.env.COPILOT_SESSION_CONTROL_CONFIRM_TIMEOUT_MS ??
-    process.env.COPILOT_SESSION_INBOX_CONFIRM_TIMEOUT_MS ??
-    "300000",
-  10,
-);
-const autopilotConfirmationTimeoutMs =
-  Number.isFinite(configuredAutopilotConfirmationTimeoutMs) &&
-  configuredAutopilotConfirmationTimeoutMs > 0
-    ? configuredAutopilotConfirmationTimeoutMs
-    : 300_000;
-
 const startupDiagnostics = createDiagnosticLogger(
   root,
   `extension-bootstrap-${process.pid}.jsonl`,
@@ -156,7 +142,6 @@ diagnostics.log("extension.started", {
   extensionPath: import.meta.url,
   pluginVersion,
   confirmationTimeoutMs,
-  autopilotConfirmationTimeoutMs,
 });
 if (initialForegroundError) {
   diagnostics.log("session.identity_lookup_failed", {
@@ -767,117 +752,31 @@ async function compactAndWaitForCompletion(options) {
 
 async function executeAutopilotObjective(prompt) {
   diagnostics.log("sdk.autopilot_objective.started");
-  let activation;
-  const stopListening = session.on("user.message", (event) => {
-    const messageText = `${event.data.content ?? ""}\n${event.data.transformedContent ?? ""}`;
-    if (
-      event.data.agentMode === "autopilot" &&
-      messageText.includes(prompt)
-    ) {
-      activation = {
-        delivery: event.data.delivery,
-        idleDelivery: event.data.delivery === "idle",
-        queuedDelivery: event.data.delivery === "queued",
-      };
-    }
+  const invocation = await session.rpc.commands.invoke({
+    name: "autopilot",
+    input: prompt,
   });
-  const deadline = Date.now() + autopilotConfirmationTimeoutMs;
-  let objective;
-  let invocationKind;
-  let messageId;
-  try {
-    const invocation = await session.rpc.commands.invoke({
-      name: "autopilot",
-      input: prompt,
+  diagnostics.log("sdk.autopilot_objective.invoked", {
+    resultKind: invocation.kind,
+  });
+  if (invocation.kind === "agent-prompt") {
+    const messageId = await session.send({
+      prompt: invocation.prompt,
+      mode: "immediate",
+      agentMode: invocation.mode ?? "autopilot",
     });
-    invocationKind = invocation.kind;
-    if (
-      invocation.kind !== "text" &&
-      (invocation.kind !== "agent-prompt" || invocation.mode !== "autopilot")
-    ) {
-      throw new Error(
-        `autopilot command returned unsupported result ${invocation.kind}`,
-      );
-    }
-    diagnostics.log("sdk.autopilot_objective.invoked", {
+    diagnostics.log("sdk.autopilot_objective.sent", { messageId });
+    return { commandInvoked: true, resultKind: invocation.kind, messageId };
+  }
+  if (invocation.kind === "text" || invocation.kind === "completed") {
+    return {
+      commandInvoked: true,
       resultKind: invocation.kind,
-    });
-    if (invocation.kind === "agent-prompt") {
-      messageId = await session.send({
-        prompt: invocation.prompt,
-        mode: "immediate",
-        agentMode: invocation.mode,
-      });
-      diagnostics.log("sdk.autopilot_objective.sent", { messageId });
-    }
-    diagnostics.log("sdk.autopilot_objective.executed");
-
-    while (Date.now() < deadline) {
-      if (!objective) {
-        const saved = await session.rpc.workspaces.readAutopilotObjective();
-        if (saved.content) {
-          try {
-            const state = JSON.parse(saved.content);
-            if (
-              state?.current?.objective === prompt &&
-              ["active", "completed"].includes(state.current.status)
-            ) {
-              objective = {
-                objectiveId: state.current.id,
-                objectiveStatus: state.current.status,
-              };
-            }
-          } catch {
-            // The native command may still be replacing an older objective file.
-          }
-        }
-      }
-      if (objective && invocationKind === "text") {
-        diagnostics.log("sdk.autopilot_objective.confirmed", {
-          ...objective,
-          activation: "active-objective",
-        });
-        return {
-          ...objective,
-          delivery: "steering",
-          idleDelivery: false,
-          queuedDelivery: false,
-          objectiveUpdatedInPlace: true,
-        };
-      }
-      if (objective && activation) {
-        if (!activation.idleDelivery && activation.delivery !== "steering") {
-          throw Object.assign(
-            new Error(
-              `autopilot objective started with ${activation.delivery ?? "unknown"} delivery`,
-            ),
-            {
-              result: {
-                ...objective,
-                ...activation,
-                commandInvoked: true,
-                objectiveSet: true,
-                activation: activation.delivery,
-              },
-              ambiguousSideEffect: true,
-            },
-          );
-        }
-        diagnostics.log("sdk.autopilot_objective.confirmed", {
-          ...objective,
-          delivery: activation.delivery,
-        });
-        return { ...objective, ...activation, messageId };
-      }
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-  } finally {
-    stopListening();
+      message: invocation.text ?? invocation.message,
+    };
   }
   throw new Error(
-    objective
-      ? "autopilot objective was established but its activation was not confirmed"
-      : "autopilot command did not establish the requested objective",
+    `autopilot command returned unsupported result ${invocation.kind}`,
   );
 }
 
@@ -901,20 +800,8 @@ async function execute(request) {
       }
       return delivery;
     }
-    case "autopilot": {
-      const objective = await executeAutopilotObjective(request.prompt);
-      return {
-        commandInvoked: true,
-        objectiveSet: true,
-        objectiveId: objective.objectiveId,
-        objectiveStatus: objective.objectiveStatus,
-        delivery: objective.delivery,
-        idleDelivery: objective.idleDelivery,
-        queuedDelivery: objective.queuedDelivery,
-        activation: objective.delivery,
-        objectiveUpdatedInPlace: objective.objectiveUpdatedInPlace === true,
-      };
-    }
+    case "autopilot":
+      return executeAutopilotObjective(request.prompt);
     case "compact": {
       const result = await compactAndWaitForCompletion({
         ...(request.customInstructions
@@ -1006,30 +893,6 @@ function requestFingerprint(request) {
 function dedupePath(key, sessionId = session.sessionId) {
   const digest = createHash("sha256").update(`${sessionId}\0${key}`).digest("hex");
   return join(dedupeDir, `${digest}.json`);
-}
-
-async function currentAutopilotDedupeResult(request, result) {
-  if (request.kind !== "autopilot") return result;
-
-  const saved = await session.rpc.workspaces.readAutopilotObjective();
-  if (!saved.content) return undefined;
-
-  try {
-    const current = JSON.parse(saved.content)?.current;
-    if (
-      current?.objective !== request.prompt ||
-      !["active", "completed"].includes(current.status)
-    ) {
-      return undefined;
-    }
-    return {
-      ...result,
-      objectiveId: current.id,
-      objectiveStatus: current.status,
-    };
-  } catch {
-    return undefined;
-  }
 }
 
 function ambiguousSideEffectError(message, result) {
@@ -1406,20 +1269,13 @@ async function pump() {
                 record.result,
               );
             }
-            result = await currentAutopilotDedupeResult(request, record.result);
-            if (result) {
-              deduplicated = true;
-              diagnostics.log("request.deduplicated", {
-                requestId: request.id,
-                kind: request.kind,
-                delivery: result?.delivery,
-              });
-            } else {
-              diagnostics.log("request.dedupe_stale", {
-                requestId: request.id,
-                kind: request.kind,
-              });
-            }
+            result = record.result;
+            deduplicated = true;
+            diagnostics.log("request.deduplicated", {
+              requestId: request.id,
+              kind: request.kind,
+              delivery: result?.delivery,
+            });
           } catch (error) {
             if (error?.code !== "ENOENT") throw error;
           }
@@ -1493,9 +1349,6 @@ async function pump() {
           deduplicated,
           delivery: result?.delivery,
           idleDelivery: result?.idleDelivery,
-          objectiveSet: result?.objectiveSet,
-          objectiveStatus: result?.objectiveStatus,
-          activation: result?.activation,
           compacted: result?.compacted,
           continuationAccepted: result?.continuationAccepted,
           continuationDelivery: result?.continuationDelivery,
