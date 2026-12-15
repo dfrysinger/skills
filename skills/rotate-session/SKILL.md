@@ -186,11 +186,12 @@ Run the script rather than sending `/new` yourself. It snapshots the seed and
 opens the durable result log synchronously. Under tmux it starts one short-lived
 detached verifier, which waits for the current turn boundary before calling
 `tmux respawn-pane` with a private launcher. The launcher starts the fresh
-session with an explicit UUID, preserves the pane's name, working directory,
-allow-all mode, and pinned `--prefer-version`, and supplies the exact seed through `--interactive`.
-Legacy parent-process `--remote` and `--no-remote` arguments are recognized but
-not copied: current Copilot CLI releases removed those launch options, and
-remote connectivity is managed inside the session.
+session with an explicit UUID, preserves the pane's name and working directory,
+and supplies the exact seed through `--interactive`. Every other launch option
+before the old prompt is copied, except the session, name, resume, mode,
+directory, and removed `--remote`/`--no-remote` options that the launcher sets
+or drops. The process table joins arguments with spaces, so an option value
+that contains a space is split, and options after the old prompt are lost.
 
 Automated rotation is supported only from the current Copilot tmux pane.
 Outside tmux, the script fails before consuming or snapshotting the prompt.

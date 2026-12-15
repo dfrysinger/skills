@@ -118,6 +118,7 @@ appendFileSync(
       delivery: "idle",
       agentMode: value("--mode") ?? "interactive",
       preferVersion: value("--prefer-version"),
+      argv: args,
     },
   })}\n${
     process.env.MOCK_NEW_SESSION_EXTRA_MESSAGE
@@ -558,35 +559,31 @@ fi
 grep -Fq 'could not open rotation log; original prompt retained' "$ROOT/log.out"
 [ -f "$log_input" ]
 
-options_input="$ROOT/options-input.txt"
-options_state="$ROOT/home/.copilot/session-state/old-options"
-mkdir -p "$options_state"
-printf '%s\n' '{"type":"assistant.turn_start","data":{}}' \
-  >"$options_state/events.jsonl"
-touch "$options_state/inuse.$$.lock"
-printf 'continue old-options' >"$options_input"
-if HOME="$ROOT/home" PATH="$ROOT/bin:$PATH" ROTATE_TMUX_BIN="$ROOT/bin/tmux" \
-  ROTATE_STATE_ROOT="$ROOT/home/.copilot/session-state" \
-  MOCK_PS_COMMAND="$ROOT/bin/copilot --remote --deny-tool shell --session-id old-options" \
-  MOCK_TMUX_CWD="$ROOT" TMUX_PANE="%test" \
-  "$SCRIPT" old-options "$options_input" --consume-prompt \
-  >"$ROOT/options.out" 2>&1; then
+export MOCK_PS_COMMAND="$ROOT/bin/copilot --remote --deny-tool shell --prefer-version=1.0;touch --model test-model --resume old-options -C /elsewhere --interactive=do -i the old task --after-prompt"
+IFS=$'\t' read -r options_state options_log < <(
+  start_rotation old-options options 'continue retired session old-options'
+)
+unset MOCK_PS_COMMAND
+printf '%s\n' '{"type":"assistant.turn_end","data":{}}' >>"$options_state/events.jsonl"
+wait_for_result "$options_log"
+grep -Fq 'seeded through tmux process replacement' "$options_log"
+options_new="$(sed -n 's/^replacement session: //p' "$options_log" | tail -1)"
+options_argv="$(node -e '
+  const fs = require("node:fs");
+  const line = fs.readFileSync(process.argv[1], "utf8").trim().split("\n").pop();
+  process.stdout.write(JSON.parse(line).data.argv.join("\n"));
+' "$ROOT/home/.copilot/session-state/$options_new/events.jsonl")"
+printf '%s\n' "$options_argv" | grep -Fxq -- '--prefer-version=1.0;touch'
+printf '%s\n' "$options_argv" | grep -Fxq -- 'shell'
+printf '%s\n' "$options_argv" | grep -Fxq -- 'test-model'
+if printf '%s\n' "$options_argv" | grep -Eqx -- '--remote|--resume|old-options|/elsewhere|--interactive=do|-i|the|--after-prompt'; then
+  echo "launcher kept an option it must drop" >&2
   exit 1
 fi
-grep -Fq 'current Copilot launch option cannot be preserved safely: --deny-tool' \
-  "$ROOT/options.out"
-[ -f "$options_input" ]
-
-if HOME="$ROOT/home" PATH="$ROOT/bin:$PATH" ROTATE_TMUX_BIN="$ROOT/bin/tmux" \
-  ROTATE_STATE_ROOT="$ROOT/home/.copilot/session-state" \
-  MOCK_PS_COMMAND="$ROOT/bin/copilot --prefer-version=1.0;touch --session-id old-options" \
-  MOCK_TMUX_CWD="$ROOT" TMUX_PANE="%test" \
-  "$SCRIPT" old-options "$options_input" --consume-prompt \
-  >"$ROOT/prefer-invalid.out" 2>&1; then
+if [ -e "$ROOT/touch" ] || [ -e touch ]; then
+  echo "launcher executed a passed-through option value" >&2
   exit 1
 fi
-grep -Fq 'invalid --prefer-version value: 1.0;touch' "$ROOT/prefer-invalid.out"
-[ -f "$options_input" ]
 
 root_failure_input="$ROOT/root-failure-input.txt"
 root_failure_state="$ROOT/home/.copilot/session-state/old-root-failure"
