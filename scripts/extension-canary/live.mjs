@@ -333,13 +333,14 @@ export async function runLive({
         if (!path) return null;
         return (await readFile(path, "utf8")).split("\n").find((line) => line.startsWith("RESULT:")) ?? null;
       };
-      // Ask again only after the first prompt's turn ended without running
+      // Ask again only after this prompt's own turn ended without running
       // rotate.sh; a prompt still in flight must not be duplicated.
       for (let attempt = 1; ; attempt += 1) {
         const offset = (await events()).length;
         await sendPrompt(prompt);
         await waitFor("the rotation to start", async () =>
-          Boolean(activeLog()) || turnEndedAfter(eventsAfter(await events(), offset), (event) => event.type === "user.message"),
+          Boolean(activeLog()) || turnEndedAfter(eventsAfter(await events(), offset), (event) =>
+            event.type === "user.message" && String(event.data?.content).includes(command)),
         240_000);
         if (activeLog()) break;
         if (attempt === 2) throw new Error("the model did not run rotate.sh");
