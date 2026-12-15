@@ -7,7 +7,6 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  DEPRECATED_SESSION_INBOX_DIR_ENV,
   SESSION_CONTROL_DIR_ENV,
   emitSessionControlDeprecation,
   resolveSessionControlRoot,
@@ -19,10 +18,7 @@ const defaultRoot = join(home, ".copilot", "session-control");
 
 test("explicit session-control root overrides every other root", () => {
   const selection = resolveSessionControlRoot({
-    env: {
-      [SESSION_CONTROL_DIR_ENV]: "/explicit/control",
-      [DEPRECATED_SESSION_INBOX_DIR_ENV]: "/explicit/inbox",
-    },
+    env: { [SESSION_CONTROL_DIR_ENV]: "/explicit/control" },
     home,
     exists: () => true,
   });
@@ -33,34 +29,30 @@ test("explicit session-control root overrides every other root", () => {
   });
 });
 
-test("deprecated explicit root overrides default roots", () => {
+test("COPILOT_SESSION_INBOX_DIR no longer selects a root", () => {
   const selection = resolveSessionControlRoot({
-    env: { [DEPRECATED_SESSION_INBOX_DIR_ENV]: "/explicit/inbox" },
+    env: { COPILOT_SESSION_INBOX_DIR: "/explicit/inbox" },
     home,
-    exists: () => true,
+    exists: () => false,
   });
 
-  assert.equal(selection.root, "/explicit/inbox");
-  assert.equal(selection.source, "deprecated-env");
-  assert.match(selection.deprecation, /deprecated/);
+  assert.deepEqual(selection, {
+    root: defaultRoot,
+    source: "default",
+  });
 });
 
 test("explicit roots must be non-empty absolute paths", () => {
-  for (const environmentName of [
-    SESSION_CONTROL_DIR_ENV,
-    DEPRECATED_SESSION_INBOX_DIR_ENV,
-  ]) {
-    for (const value of ["", "relative/root"]) {
-      assert.throws(
-        () =>
-          resolveSessionControlRoot({
-            env: { [environmentName]: value },
-            home,
-            exists: () => false,
-          }),
-        new RegExp(`${environmentName} must be a non-empty absolute path`),
-      );
-    }
+  for (const value of ["", "relative/root"]) {
+    assert.throws(
+      () =>
+        resolveSessionControlRoot({
+          env: { [SESSION_CONTROL_DIR_ENV]: value },
+          home,
+          exists: () => false,
+        }),
+      new RegExp(`${SESSION_CONTROL_DIR_ENV} must be a non-empty absolute path`),
+    );
   }
 });
 
@@ -106,17 +98,17 @@ test("new default root is selected when no higher-precedence root exists", () =>
 
 test("deprecated selections emit diagnostics without changing the root", () => {
   const selection = resolveSessionControlRoot({
-    env: { [DEPRECATED_SESSION_INBOX_DIR_ENV]: "/explicit/inbox" },
+    env: {},
     home,
-    exists: () => false,
+    exists: (path) => path === legacyRoot,
   });
   const messages = [];
 
   emitSessionControlDeprecation(selection, (message) => messages.push(message));
 
-  assert.equal(selection.root, "/explicit/inbox");
+  assert.equal(selection.root, legacyRoot);
   assert.deepEqual(messages, [
-    "session-control: COPILOT_SESSION_INBOX_DIR is deprecated; use COPILOT_SESSION_CONTROL_DIR",
+    `session-control: using deprecated session-control storage root ${legacyRoot}; remove or rename it only after shared requests are drained`,
   ]);
 });
 
@@ -152,7 +144,9 @@ test("CLI works through a symlink and keeps diagnostics off stdout", async () =>
   const root = await mkdtemp(join(tmpdir(), "session-control-cli-"));
   try {
     const cli = join(root, "storage-root.mjs");
-    const selectedRoot = join(root, "selected");
+    const testHome = join(root, "home");
+    const selectedRoot = join(testHome, ".copilot", "session-inbox");
+    await mkdir(selectedRoot, { recursive: true });
     await symlink(fileURLToPath(new URL("./storage-root.mjs", import.meta.url)), cli);
 
     const result = spawnSync(process.execPath, [cli], {
@@ -160,15 +154,15 @@ test("CLI works through a symlink and keeps diagnostics off stdout", async () =>
       env: Object.fromEntries(
         Object.entries({
           ...process.env,
+          HOME: testHome,
           [SESSION_CONTROL_DIR_ENV]: undefined,
-          [DEPRECATED_SESSION_INBOX_DIR_ENV]: selectedRoot,
         }).filter(([, value]) => value !== undefined),
       ),
     });
 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, `${selectedRoot}\n`);
-    assert.match(result.stderr, /COPILOT_SESSION_INBOX_DIR is deprecated/);
+    assert.match(result.stderr, /deprecated session-control storage root/);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

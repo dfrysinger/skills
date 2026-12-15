@@ -6,8 +6,6 @@ import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SESSION_CONTROL_DIR_ENV = "COPILOT_SESSION_CONTROL_DIR";
-export const DEPRECATED_SESSION_INBOX_DIR_ENV =
-  "COPILOT_SESSION_INBOX_DIR";
 
 function pathEntryExists(path) {
   try {
@@ -37,24 +35,13 @@ export function resolveSessionControlRoot({
       source: "explicit",
     };
   }
-  if (env[DEPRECATED_SESSION_INBOX_DIR_ENV] !== undefined) {
-    return {
-      root: explicitRoot(
-        env[DEPRECATED_SESSION_INBOX_DIR_ENV],
-        DEPRECATED_SESSION_INBOX_DIR_ENV,
-      ),
-      source: "deprecated-env",
-      deprecation:
-        "COPILOT_SESSION_INBOX_DIR is deprecated; use COPILOT_SESSION_CONTROL_DIR",
-    };
-  }
 
   const legacyRoot = join(home, ".copilot", "session-inbox");
   if (exists(legacyRoot)) {
     return {
       root: legacyRoot,
       source: "deprecated-default",
-      deprecation: `using deprecated session-control storage root ${legacyRoot}; remove or rename it only after shared requests and self-compact operations are drained`,
+      deprecation: `using deprecated session-control storage root ${legacyRoot}; remove or rename it only after shared requests are drained`,
     };
   }
   return {

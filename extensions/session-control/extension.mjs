@@ -38,9 +38,7 @@ try {
   // Development harnesses and project-local copies may not have a plugin manifest.
 }
 const configuredConfirmationTimeoutMs = Number.parseInt(
-  process.env.COPILOT_SESSION_CONTROL_CONFIRM_TIMEOUT_MS ??
-    process.env.COPILOT_SESSION_INBOX_CONFIRM_TIMEOUT_MS ??
-    "10000",
+  process.env.COPILOT_SESSION_CONTROL_CONFIRM_TIMEOUT_MS ?? "10000",
   10,
 );
 const confirmationTimeoutMs =
@@ -76,7 +74,6 @@ const managedSessionName =
 const activeSessionStateDir = join(sessionStateRoot, session.sessionId);
 const rotationBarrier =
   process.env.COPILOT_SESSION_CONTROL_ROTATION_BARRIER ??
-  process.env.COPILOT_SESSION_INBOX_ROTATION_BARRIER ??
   join(activeSessionStateDir, "rotation.barrier");
 const deliveryLock = join(activeSessionStateDir, "delivery.lock");
 let heartbeatRefreshing = false;
@@ -366,7 +363,7 @@ async function writeHeartbeat() {
   }
 }
 
-async function sendAndConfirm({ prompt, agentMode, allowIdleDrain = false }) {
+async function sendAndConfirm({ prompt, agentMode }) {
   const matchingEvents = [];
   let eventLogCursor;
   let eventLogCursorReset = false;
@@ -569,76 +566,6 @@ async function sendAndConfirm({ prompt, agentMode, allowIdleDrain = false }) {
           });
           if (promoted.steered) {
             event = await waitForDelivery(["steering"]);
-          } else if (allowIdleDrain) {
-            const cleanupWindowMs = Math.min(
-              2_000,
-              Math.max(100, Math.floor(confirmationTimeoutMs / 4)),
-            );
-            event =
-              (await waitForDelivery(["idle", "steering"], confirmationDeadline)) ??
-              findDelivery(["idle", "steering"]) ??
-              event;
-            const cleanupDeadline = Date.now() + cleanupWindowMs;
-            const afterDelivery = await withinDeadline(
-              session.rpc.queue.pendingItems(),
-              cleanupDeadline,
-              "post-drain queue inspection",
-            );
-            const exactItemPending = afterDelivery.items.some(
-              (item) => item.id === queuedItemId,
-            );
-            if (event && event.data.delivery !== "queued" && !exactItemPending) {
-              // The native runtime consumed the exact queued item and emitted
-              // this run's nonce-bearing delivery event.
-            } else if (exactItemPending) {
-              const removed = await withinDeadline(
-                session.rpc.queue.removeAt({ id: queuedItemId }),
-                cleanupDeadline,
-                "queued continuation removal",
-              );
-              const lateEvent = await waitForDelivery(
-                ["idle", "steering"],
-                cleanupDeadline,
-              ) ?? findDelivery(["idle", "steering"]);
-              if (
-                !removed.removed ||
-                (lateEvent && lateEvent.data.delivery !== "queued") ||
-                (event && event.data.delivery !== "queued")
-              ) {
-                throw ambiguousSideEffectError(
-                  "queued continuation removal raced with delivery",
-                  {
-                    messageId,
-                    messageAccepted: true,
-                    delivery:
-                      lateEvent?.data.delivery ??
-                      (event?.data.delivery === "queued"
-                        ? "unconfirmed"
-                        : event?.data.delivery ?? "unconfirmed"),
-                    idleDelivery:
-                      lateEvent?.data.delivery === "idle" ||
-                      event?.data.delivery === "idle",
-                    queuedDelivery: true,
-                  },
-                );
-              }
-              const error = definitiveNoSideEffectError(
-                "queued continuation did not drain before the confirmation deadline and was removed",
-              );
-              error.terminalFallbackEligible = true;
-              throw error;
-            } else if (!event || event.data.delivery === "queued") {
-              throw ambiguousSideEffectError(
-                "queued continuation disappeared without a confirmed delivery",
-                {
-                  messageId,
-                  messageAccepted: true,
-                  delivery: "unconfirmed",
-                  idleDelivery: false,
-                  queuedDelivery: true,
-                },
-              );
-            }
           } else {
             const removed = await session.rpc.queue.removeAt({
               id: queuedItemId,
@@ -709,71 +636,6 @@ async function sendAndConfirm({ prompt, agentMode, allowIdleDrain = false }) {
   }
 }
 
-async function compactAndWaitForCompletion(options) {
-  let completionObserved = false;
-  let completionError;
-  let resolveLifecycle;
-  const stopCompletion = session.on("session.compaction_complete", (event) => {
-    if (
-      (event.data.customInstructions ?? undefined) !==
-      (options.customInstructions ?? undefined)
-    ) {
-      return;
-    }
-    if (event.data.success !== true) {
-      completionError = new Error(
-        "session history compaction completion reported failure",
-      );
-      resolveLifecycle?.();
-      resolveLifecycle = undefined;
-      return;
-    }
-    completionObserved = true;
-    resolveLifecycle?.();
-    resolveLifecycle = undefined;
-  });
-  try {
-    const result = await session.rpc.history.compact(options);
-    if (!result.success) {
-      throw new Error("session history compaction did not succeed");
-    }
-    const deadline = Date.now() + confirmationTimeoutMs;
-    while (!completionObserved) {
-      if (completionError) throw completionError;
-      const remainingMs = deadline - Date.now();
-      if (remainingMs <= 0) {
-        throw new Error(
-          "session history compaction timed out waiting for completion",
-        );
-      }
-      let timer;
-      await Promise.race([
-        new Promise((resolve) => {
-          resolveLifecycle = resolve;
-        }),
-        new Promise((_, reject) => {
-          timer = setTimeout(
-            () =>
-              reject(
-                new Error(
-                  "session history compaction timed out waiting for completion",
-                ),
-              ),
-            remainingMs,
-          );
-        }),
-      ]).finally(() => {
-        clearTimeout(timer);
-        resolveLifecycle = undefined;
-      });
-    }
-    if (completionError) throw completionError;
-    return result;
-  } finally {
-    stopCompletion();
-  }
-}
-
 async function executeAutopilotObjective(prompt) {
   diagnostics.log("sdk.autopilot_objective.started");
   const invocation = await session.rpc.commands.invoke({
@@ -826,76 +688,12 @@ async function execute(request) {
     }
     case "autopilot":
       return executeAutopilotObjective(request.prompt);
-    case "compact": {
-      const result = await compactAndWaitForCompletion({
-        ...(request.customInstructions
-          ? { customInstructions: request.customInstructions }
-          : {}),
-        trigger: "manual",
-      });
-      let continuationAccepted;
-      let continuationMessageId;
-      let continuationDelivery;
-      let continuationError;
-      if (request.continuationPrompt) {
-        try {
-          diagnostics.log("sdk.compact_continuation.started", {
-            mode: "immediate",
-          });
-          const continuation = await sendAndConfirm({
-            prompt: request.continuationPrompt,
-            allowIdleDrain: true,
-          });
-          continuationAccepted = continuation.messageAccepted;
-          continuationMessageId = continuation.messageId;
-          continuationDelivery = continuation.delivery;
-          if (continuation.queuedDelivery) {
-            throw ambiguousSideEffectError(
-              "compact continuation entered the FIFO queue",
-              {
-                compacted: true,
-                tokensRemoved: result.tokensRemoved,
-                messagesRemoved: result.messagesRemoved,
-                continuationAccepted,
-                continuationMessageId,
-                continuationDelivery,
-              },
-            );
-          }
-          diagnostics.log("sdk.compact_continuation.accepted", {
-            messageId: continuationMessageId,
-            delivery: continuationDelivery,
-          });
-        } catch (error) {
-          if (error?.ambiguousSideEffect === true) {
-            if (error.result?.compacted === true) throw error;
-            throw ambiguousSideEffectError(error.message, {
-              compacted: true,
-              tokensRemoved: result.tokensRemoved,
-              messagesRemoved: result.messagesRemoved,
-              continuationAccepted: error.result?.messageAccepted,
-              continuationMessageId: error.result?.messageId,
-              continuationDelivery: error.result?.delivery,
-            });
-          }
-          continuationAccepted = false;
-          continuationError = error instanceof Error ? error.message : String(error);
-        }
-      }
-      return {
-        compacted: true,
-        tokensRemoved: result.tokensRemoved,
-        messagesRemoved: result.messagesRemoved,
-        ...(continuationAccepted === undefined ? {} : { continuationAccepted }),
-        ...(continuationMessageId === undefined ? {} : { continuationMessageId }),
-        ...(continuationDelivery === undefined ? {} : { continuationDelivery }),
-        ...(continuationError ? { continuationError } : {}),
-      };
-    }
     case "reload-extensions":
       return { reloadRequested: true };
     default:
-      throw new Error(`unsupported session inbox request kind: ${request.kind}`);
+      throw definitiveNoSideEffectError(
+        `unsupported session inbox request kind: ${request.kind}`,
+      );
   }
 }
 
@@ -907,8 +705,6 @@ function requestFingerprint(request) {
         prompt: request.prompt,
         mode: request.mode,
         agentMode: request.agentMode,
-        customInstructions: request.customInstructions,
-        continuationPrompt: request.continuationPrompt,
       }),
     )
     .digest("hex");
@@ -1373,9 +1169,6 @@ async function pump() {
           deduplicated,
           delivery: result?.delivery,
           idleDelivery: result?.idleDelivery,
-          compacted: result?.compacted,
-          continuationAccepted: result?.continuationAccepted,
-          continuationDelivery: result?.continuationDelivery,
           reloadRequested: result?.reloadRequested,
         });
         if (request.kind === "reload-extensions") {
