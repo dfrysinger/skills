@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -236,12 +236,6 @@ switch (options.kind) {
     break;
   case "reload-extensions":
     break;
-}
-if (request.kind === "autopilot" && !request.dedupeKey) {
-  const objectiveDigest = createHash("sha256")
-    .update(request.prompt)
-    .digest("hex");
-  request.dedupeKey = `autopilot:session:${target.sessionId}:${objectiveDigest}`;
 }
 
 const pendingDir = join(root, "pending");

@@ -120,9 +120,8 @@ independent action ready, persist the exact question, set `design_status` to
 current cycle. After a later user turn makes independent work ready, set the
 status back to `active`, increment and persist `design_cycle`, re-arm any
 missing reminder, and deliver the objective containing that new cycle
-identifier. Require the SDK receipt to prove idle or steering activation for
-the new objective rather than accepting a receipt deduplicated from the
-completed cycle. Do not spend recurring objective or reminder turns returning
+identifier. An earlier cycle's handoff does not count as delivering the new
+one. Do not spend recurring objective or reminder turns returning
 at the same gate.
 
 ### Finish or hand off
@@ -180,9 +179,9 @@ remaining live.
 | Reminder creation fails | Continue the current attended turn, report the missing continuity mechanism, and do not claim incubation is armed |
 | Review owner is still active | Record the owner as active or unknown from its explicit result channel; do not launch a duplicate |
 | Genuine user decision is required | Ask once with full context, set `design_status` to `waiting_user`, stop the reminder, let the current objective cycle finish, and re-arm both mechanisms only after a later user turn makes work ready |
-| Resumed design objective is deduplicated from a completed cycle | Increment and persist `design_cycle`, include it in the new objective text, and require a receipt proving idle or steering activation for that cycle |
+| Resumed design objective repeats a completed cycle | Increment and persist `design_cycle` and include it in the new objective text, so the handoff delivers a distinct objective |
 | Approval handoff partially fails | Keep the confirmed reminder set that still preserves continuity; repair the registry before stopping its predecessor |
-| Implementation objective handoff is interrupted after the normal pair is live | Keep the normal pair and leave the design reminder stopped. Persist a unique handoff ID and `prepared` before submission. The next normal tick verifies native state and the request store by deduplication identity, submits a missing prepared request once, and tracks an in-flight request as `submitted`. After terminal failure it records `resolved` only with exact `idle` or `steering` activation proof. Otherwise it persists `fallback_pending` with a notice ID bound to this handoff and receipt, delivers that identified fallback, and records `fallback_delivered` only after a later transcript turn carries that notice and its exact text hashes to the persisted digest; it never retries an ambiguous or otherwise terminal failure with the same identity |
+| Implementation objective handoff is interrupted after the normal pair is live | Keep the normal pair and leave the design reminder stopped. Persist a unique handoff ID and `prepared` before submission. The next normal tick records `resolved` once the session has received the objective, otherwise records `retried` and reruns the helper, and prints the paste fallback as `fallback_printed` if a later tick finds it still missing after `retried` |
 | Design is abandoned | Stop the temporary reminder and preserve the design and decision record as historical evidence |
 
 ## Invariants
@@ -225,7 +224,7 @@ remaining live.
 |---|---|---|---|
 | Kickoff closes the continuity gap | Inspect the `design-doc` kickoff contract | It independently reconciles the objective and reminder before drafting continues | Design review can begin with a missing objective or reminder |
 | Temporary mode stays bounded | Inspect the design reminder and objective templates | They name their distinct roles, use 30 minutes, forbid implementation, avoid duplicate review, check durable status, and name terminal events | The prompt can implement, relaunch active work, ignore terminal status, or run forever |
-| User-only waits do not consume recurring turns | Inspect the reminder and objective contracts | They persist the exact question, enter `waiting_user`, finish the current objective cycle, stop the reminder, and resume with an incremented cycle plus confirmed native activation only after a later user turn makes work ready | The same unresolved question triggers repeated turns or unchanged objective text deduplicates instead of reactivating |
+| User-only waits do not consume recurring turns | Inspect the reminder and objective contracts | They persist the exact question, enter `waiting_user`, finish the current objective cycle, stop the reminder, and resume with an incremented cycle and a new objective handoff only after a later user turn makes work ready | The same unresolved question triggers repeated turns or unchanged objective text is handed off again |
 | Terminal status survives interruption | Inspect each terminal transition | Terminal cleanup persists status before stopping; an authorized implementation uses `handoff_pending` until replacement continuity is confirmed | An interrupted terminal transition restarts ended work or cleans up its only recovery reminder |
 | Handoff has one owner | Inspect the ordered transition | `development-loop` selects attended or unattended execution; an unattended route confirms its normal pair before the design reminder stops, then replaces the objective without claiming atomicity | Design incubation bypasses `development-loop`, unrelated schedules block verification, or continuity drops silently |
 | Objective handoff failure remains recoverable | Inspect the partial-failure contract | The normal pair remains live, the design reminder remains stopped, the failed receipt and manual fallback are preserved, and a later normal tick verifies or retries after receipt resolution | A failed replacement leaves contradictory objective and reminder instructions with no recovery |

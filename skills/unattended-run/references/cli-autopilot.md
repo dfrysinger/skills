@@ -28,28 +28,22 @@ to paste when that handoff is unavailable.
   `commands.invoke()`, which persists the objective. When the session is idle,
   the command returns the same autopilot-mode agent prompt used by the
   interactive terminal; the extension submits that prompt with immediate
-  `session.send()`. When autopilot is already working, the command updates the
-  active objective in place and the existing turn continues toward it.
-  Neither path uses the local FIFO queue.
-  It then reads the resulting state with
-  `workspaces.readAutopilotObjective()`. It accepts the handoff only when the
-  native state contains the exact canonical objective with an active or
-  completed status and activation is confirmed as idle or steering. The request
-  removes trailing CRLF/LF record endings before execution
-  because the native command parser removes them before persistence; all
-  interior line breaks remain unchanged. The request CLI also derives the
-  dedupe key from this canonical text and the resolved session ID, so equivalent
-  LF/CRLF record endings cannot create duplicate native objectives.
-- The request CLI and bundled helper both retain receipts. The helper's receipt
-  includes the objective and raw SDK request output; a completed extension
-  receipt proves delivery without scraping TUI output.
+  `session.send()`. When autopilot is already working, the command returns a
+  text result after updating the active objective in place, and the existing
+  turn continues toward it. Neither path uses the local FIFO queue. Any other
+  command result fails the request.
+- The handoff succeeds when the native command is accepted. The extension
+  writes a completed receipt in that case and a failed receipt otherwise. The
+  request removes trailing CRLF/LF line endings from the objective; interior
+  line breaks remain unchanged.
+- The bundled helper prints the request and receipt paths from the request CLI
+  and exits with its status. The extension receipt records the result without
+  scraping TUI output.
 - The 360-second delivery budget is a stop guard, not a retry trigger. A timeout
   leaves the extension request available for diagnosis; do not create a second
   objective handoff until the first receipt is resolved.
 - On first use, the native command may show Copilot's autopilot permission
-  dialog. The handoff remains unconfirmed until that dialog is resolved and the
-  native activation is confirmed; objective-file creation alone is not
-  reported as success for an idle session.
+  dialog. The request does not succeed until the command is accepted.
 - `/allow-all` remains user-controlled. Print it when needed; never
   include a permission escalation in the objective handoff.
 - Autopilot mode is sticky by default for the next prompt. This is expected and
@@ -58,8 +52,7 @@ to paste when that handoff is unavailable.
   otherwise alter the user's selected mode.
 - Escape / Ctrl+C cancels and stops autopilot from continuing.
 
-The SDK handoff establishes native objective state and selects autopilot mode
-directly; it does not type a slash command or wait behind the FIFO. Run it
-detached as the final action so the current turn can end cleanly. The detached
-confirmation watcher does not delay submission. If the handoff is unavailable,
-print the objective and do not ask the user to restart the CLI.
+The SDK handoff runs the native command and selects autopilot mode directly. It
+does not type a slash command or wait behind the FIFO. Run it detached as the
+final action so the current turn can end cleanly. If the handoff is
+unavailable, print the objective and do not ask the user to restart the CLI.
