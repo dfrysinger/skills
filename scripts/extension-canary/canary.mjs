@@ -5,7 +5,7 @@
 
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,7 +26,8 @@ const day = (iso) => (iso ? iso.slice(0, 10) : undefined);
 
 // The live test costs premium requests, so it runs once per CLI version: a
 // failure gets one retry on a later day, after which only a new version or
-// --force runs it again.
+// --force runs it again. --force is a manual override and also runs past a
+// failed contract check.
 export function liveDecision(state, version, now, { force = false, skip = false, contractOk = true } = {}) {
   if (skip) return { run: false, reason: "skipped by --skip-live" };
   if (force) return { run: true, reason: "forced" };
@@ -101,32 +102,47 @@ function processAlive(pid) {
 async function acquireLock(home) {
   const path = join(home, "lock");
   await mkdir(home, { recursive: true });
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      await writeFile(path, `${process.pid}\n`, { flag: "wx" });
-      return async () => rm(path, { force: true });
-    } catch (error) {
-      if (error?.code !== "EEXIST") throw error;
-      const holder = Number.parseInt(await readFile(path, "utf8").catch(() => ""), 10);
-      if (Number.isInteger(holder) && processAlive(holder)) return null;
-      await rm(path, { force: true });
+  // Write the pid first and publish it with link(), so no contender ever reads
+  // a lock file that exists but is still empty.
+  const temporary = `${path}.${process.pid}.tmp`;
+  await writeFile(temporary, `${process.pid}\n`);
+  try {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        await link(temporary, path);
+        return async () => rm(path, { force: true });
+      } catch (error) {
+        if (error?.code !== "EEXIST") throw error;
+        const holder = Number.parseInt(await readFile(path, "utf8").catch(() => ""), 10);
+        if (Number.isInteger(holder) && processAlive(holder)) return null;
+        await rm(path, { force: true });
+      }
     }
+    return null;
+  } finally {
+    await rm(temporary, { force: true });
   }
-  return null;
 }
 
+// Returns whether any channel delivered the alert.
 async function notify({ summary, message }, { mailTo, root, log }) {
+  let delivered = false;
   if (process.platform === "darwin") {
     const script = `display notification ${JSON.stringify(message.split("\n")[0])} with title ${JSON.stringify(summary)}`;
-    await execFileAsync("osascript", ["-e", script]).catch((error) => log(`notification failed: ${error.message}`));
+    await execFileAsync("osascript", ["-e", script])
+      .then(() => { delivered = true; })
+      .catch((error) => log(`notification failed: ${error.message}`));
   }
   if (mailTo) {
     await execFileAsync(
       process.execPath,
       [join(root, "skills/mailbox/scripts/mailbox.mjs"), "send", mailTo, "--summary", summary, "--message", message],
       { timeout: 60_000 },
-    ).catch((error) => log(`mailbox send to ${mailTo} failed: ${error.message}`));
+    )
+      .then(() => { delivered = true; })
+      .catch((error) => log(`mailbox send to ${mailTo} failed: ${error.message}`));
   }
+  return delivered;
 }
 
 async function pruneRuns(runsDir) {
@@ -197,8 +213,10 @@ export async function runCanary({
       : live;
     const signature = failureSignature({ contract, live: carriedLive });
     const message = notificationFor(state.notifiedSignature ?? "", signature, version);
-    if (message && notifyChanges) await notifier(message, { mailTo, root, log });
-    state.notifiedSignature = signature;
+    // Record the problem set only once an alert about it went out, so a run
+    // with --no-notify or a failed delivery leaves the alert for the next run.
+    const notified = Boolean(message && notifyChanges && (await notifier(message, { mailTo, root, log })));
+    if (!message || notified) state.notifiedSignature = signature;
     state.contract = { version, ok: contract.ok, at: startedAt };
 
     const record = {
@@ -208,7 +226,7 @@ export async function runCanary({
       contract: { ok: contract.ok, failures: contract.failures ?? [], checked: contract.checked },
       live: live ? { ok: live.ok, reason: decision.reason, dir: live.ok ? undefined : live.dir, steps: live.steps, error: live.error } : { skipped: decision.reason },
       signature,
-      notified: Boolean(message && notifyChanges),
+      notified,
     };
     const runsDir = join(home, "runs");
     await writeJson(join(runsDir, `${startedAt.replace(/[:.]/g, "-")}.json`), record);

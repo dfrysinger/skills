@@ -33,7 +33,7 @@ export declare function createSessionRpc(connection: MessageConnection, sessionI
 const sdk = {
   rpcDts,
   eventsDts: 'export type A = { type: "session.idle" }; export type B = { type: "assistant.turn_end" };',
-  extensionDts: "export declare function joinSession(): Promise<Session>;",
+  extensionDts: " * import { approveAll } from \"@github/copilot-sdk/extension\";\nexport declare function joinSession(): Promise<Session>;",
   sessionDts: "export declare class Session {\n    send(options: SendOptions): Promise<string>;\n    on<T>(type: T): void;\n}",
   indexJs: 'connection.sendRequest("session.extensions.attach", {})',
 };

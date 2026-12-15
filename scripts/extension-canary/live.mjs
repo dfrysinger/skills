@@ -7,7 +7,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -230,9 +230,15 @@ export async function runLive({
       "--allow-all",
       "--name", quote(name),
     ].join(" ");
+    // rotate.sh relaunches whichever copilot is first on PATH, so put the
+    // binary under test there.
+    const path = copilotBin.includes("/")
+      ? `${dirname(resolve(copilotBin))}${delimiter}${process.env.PATH ?? ""}`
+      : process.env.PATH ?? "";
     await note(`launching ${name} (session ${sessionId}) with ${model} in ${workdir}`);
     await tmux(
       "new-session", "-d", "-s", name, "-x", "160", "-y", "45", "-c", workdir,
+      "-e", `PATH=${path}`,
       "-e", `ROTATE_LOG=${rotateLog}`,
       "-e", `MAILBOX_STATE_ROOT=${join(dir, "mailbox-state")}`,
       launch,
@@ -303,7 +309,7 @@ export async function runLive({
       const objective = join(dir, "objective.txt");
       await writeFile(objective, `Extension canary autopilot check. Reply with exactly ${token}, then mark the task complete.\n`);
       const offset = (await events()).length;
-      await node("skills/unattended-run/scripts/enqueue-autopilot.mjs", ["--target-session", sessionId, objective]);
+      await request("autopilot", ["--prompt-file", objective, "--timeout", "90"]);
       const list = await waitFor("autopilot to finish", async () => {
         const current = eventsAfter(await events(), offset);
         const entered = current.some((event) => event.type === "session.mode_changed" && event.data?.newMode === "autopilot");
@@ -327,19 +333,23 @@ export async function runLive({
         if (!path) return null;
         return (await readFile(path, "utf8")).split("\n").find((line) => line.startsWith("RESULT:")) ?? null;
       };
-      for (let attempt = 1; attempt <= 2; attempt += 1) {
+      // Ask again only after the first prompt's turn ended without running
+      // rotate.sh; a prompt still in flight must not be duplicated.
+      for (let attempt = 1; ; attempt += 1) {
+        const offset = (await events()).length;
         await sendPrompt(prompt);
-        try {
-          await waitFor("the rotation to start", async () => Boolean(activeLog()), 90_000);
-          break;
-        } catch {
-          if (attempt === 2) throw new Error("the model did not run rotate.sh");
-          await note("model did not run rotate.sh; asking once more");
-        }
+        await waitFor("the rotation to start", async () =>
+          Boolean(activeLog()) || turnEndedAfter(eventsAfter(await events(), offset), (event) => event.type === "user.message"),
+        240_000);
+        if (activeLog()) break;
+        if (attempt === 2) throw new Error("the model did not run rotate.sh");
+        await note("model did not run rotate.sh; asking once more");
       }
       rotationLog = activeLog();
       const result = await waitFor("the rotation result", rotateResult, 240_000);
-      const match = new RegExp(`^RESULT: rotated from ${sessionId} to ([0-9a-f-]{36}),`).exec(result);
+      const match = new RegExp(
+        `^RESULT: rotated from ${sessionId} to ([0-9a-f-]{36}), seeded through tmux process replacement$`,
+      ).exec(result);
       if (!match) throw new Error(`rotation failed: ${result}`);
       rotatedTo = match[1];
       sessions.push(rotatedTo);
@@ -396,8 +406,9 @@ export async function runLive({
     }
     await rm(workdir, { recursive: true, force: true });
     if (rotationLog && rotationLog !== rotateLog) await rm(rotationLog, { force: true });
+    if (!runDir) await rm(dir, { recursive: true, force: true });
   }
-  return { ok, sessionId, replacementSession: rotatedTo, model, dir, steps };
+  return { ok, sessionId, replacementSession: rotatedTo, model, dir: ok && !runDir ? undefined : dir, steps };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

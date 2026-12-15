@@ -113,6 +113,22 @@ export function flagAvailable(flag, help, cliMain) {
   return null;
 }
 
+// Names a declaration file actually exports, so a name that survives only in a
+// doc comment does not count.
+export function exportedNames(dts) {
+  const names = new Set();
+  for (const match of dts.matchAll(/^export\s+(?:declare\s+)?(?:async\s+)?(?:function|const|let|var|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/gm)) {
+    names.add(match[1]);
+  }
+  for (const match of dts.matchAll(/^export\s+(?:type\s+)?\{([^}]*)\}/gm)) {
+    for (const entry of match[1].split(",")) {
+      const name = entry.trim().replace(/^type\s+/, "").split(/\s+as\s+/).at(-1);
+      if (name) names.add(name);
+    }
+  }
+  return names;
+}
+
 export function checkContract({ usage, sdk, help, cliMain, flags }) {
   const failures = [];
   const where = (paths) => [...paths].join(", ");
@@ -133,7 +149,7 @@ export function checkContract({ usage, sdk, help, cliMain, flags }) {
     }
   }
   for (const [name, paths] of usage.sdkImports) {
-    if (!new RegExp(`\\b${name}\\b`).test(sdk.extensionDts)) {
+    if (!exportedNames(sdk.extensionDts).has(name)) {
       failures.push(`SDK export ${name} is missing from @github/copilot-sdk/extension (used in ${where(paths)})`);
     }
   }

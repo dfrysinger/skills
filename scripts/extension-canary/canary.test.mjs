@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -52,6 +52,7 @@ async function withHome(body) {
 
 function harness(home, { contract, live, days }) {
   const sent = [];
+  let delivered = true;
   let liveRuns = 0;
   let clock = 0;
   const run = (options = {}) =>
@@ -66,11 +67,14 @@ function harness(home, { contract, live, days }) {
         liveRuns += 1;
         return live();
       },
-      notifier: async (message) => sent.push(message.summary),
+      notifier: async (message) => {
+        sent.push(message.summary);
+        return delivered;
+      },
       log: () => {},
       ...options,
     });
-  return { run, sent, liveRuns: () => liveRuns };
+  return { run, sent, liveRuns: () => liveRuns, deliver: (value) => { delivered = value; } };
 }
 
 test("a persistent live failure is reported once, retried once, then left until the version changes", async () => {
@@ -137,5 +141,38 @@ test("a contract runner error is reported as a failure instead of crashing", asy
     assert.equal(result.ok, false);
     assert.match(result.signature, /could not run: copilot not found/);
     assert.equal(h.liveRuns(), 0);
+  });
+});
+
+test("an alert that was suppressed or not delivered is sent on the next run", async () => {
+  await withHome(async (home) => {
+    const h = harness(home, {
+      contract: () => ({ ok: false, version: "1.0.1", failures: ["launch flag --name is no longer accepted"] }),
+      live: () => passingLive,
+      days: ["2026-01-01"],
+    });
+    assert.equal((await h.run({ notifyChanges: false })).notified, false);
+    assert.deepEqual(h.sent, []);
+    h.deliver(false);
+    assert.equal((await h.run()).notified, false);
+    h.deliver(true);
+    assert.equal((await h.run()).notified, true);
+    assert.equal((await h.run()).notified, false);
+    assert.equal(h.sent.length, 2, "a failed delivery and a delivered alert, then quiet");
+  });
+});
+
+test("a lock held by a running process skips the run and a stale lock is reclaimed", async () => {
+  await withHome(async (home) => {
+    const h = harness(home, {
+      contract: () => ({ ok: true, version: "1.0.1", failures: [] }),
+      live: () => passingLive,
+      days: ["2026-01-01"],
+    });
+    await writeFile(join(home, "lock"), `${process.pid}\n`);
+    assert.equal((await h.run()).skipped, true);
+    await writeFile(join(home, "lock"), "2147483646\n");
+    assert.equal((await h.run()).ok, true);
+    assert.deepEqual((await readdir(home)).filter((file) => file.startsWith("lock")), []);
   });
 });
