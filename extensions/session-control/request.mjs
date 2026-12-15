@@ -111,18 +111,22 @@ function extensionProcessAlive(pid) {
   }
 }
 
-async function resolveTarget({ targetName, tmuxSession, sessionId }) {
-  const instancesDir = join(root, "instances");
+// A reload leaves the exited generation's heartbeat fresh for a moment before
+// the replacement writes its own, so wait briefly instead of failing.
+const RELOAD_WAIT_MS = 10_000;
+
+async function scanInstances(instancesDir, target) {
   let names;
   try {
     names = await readdir(instancesDir);
   } catch (error) {
     if (error?.code === "ENOENT") {
-      usage(`no live session-control instance for ${targetName ?? tmuxSession ?? sessionId}`);
+      usage(`no live session-control instance for ${target.targetName ?? target.tmuxSession ?? target.sessionId}`);
     }
     throw error;
   }
   const freshInstances = [];
+  const exitedInstances = [];
   for (const name of names) {
     if (!name.endsWith(".json")) continue;
     try {
@@ -133,38 +137,51 @@ async function resolveTarget({ targetName, tmuxSession, sessionId }) {
         instance.generation &&
         Number.isFinite(age) &&
         age >= 0 &&
-        age <= 15_000 &&
-        extensionProcessAlive(instance.pid)
+        age <= 15_000
       ) {
-        freshInstances.push(instance);
+        (extensionProcessAlive(instance.pid) ? freshInstances : exitedInstances).push(instance);
       }
     } catch {
       // A concurrently replaced or malformed heartbeat is not a live target.
     }
   }
+  return { freshInstances, exitedInstances };
+}
+
+function matchInstances(instances, { targetName, tmuxSession, sessionId }) {
+  if (targetName) {
+    const tmuxMatches = instances.filter((instance) => instance.tmuxSession === targetName);
+    if (tmuxMatches.length > 0) return { matches: tmuxMatches, resolvedBy: "tmux" };
+    return {
+      matches: instances.filter((instance) => instance.sessionName === targetName),
+      resolvedBy: "session-name",
+    };
+  }
+  if (tmuxSession) {
+    return {
+      matches: instances.filter((instance) => instance.tmuxSession === tmuxSession),
+      resolvedBy: "tmux",
+    };
+  }
+  return {
+    matches: instances.filter((instance) => instance.sessionId === sessionId),
+    resolvedBy: "session-id",
+  };
+}
+
+async function resolveTarget({ targetName, tmuxSession, sessionId }) {
+  const instancesDir = join(root, "instances");
+  const target = { targetName, tmuxSession, sessionId };
+  const deadline = Date.now() + RELOAD_WAIT_MS;
   let matches;
   let resolvedBy;
-  if (targetName) {
-    const tmuxMatches = freshInstances.filter(
-      (instance) => instance.tmuxSession === targetName,
-    );
-    if (tmuxMatches.length > 0) {
-      matches = tmuxMatches;
-      resolvedBy = "tmux";
-    } else {
-      matches = freshInstances.filter(
-        (instance) => instance.sessionName === targetName,
-      );
-      resolvedBy = "session-name";
-    }
-  } else if (tmuxSession) {
-    matches = freshInstances.filter(
-      (instance) => instance.tmuxSession === tmuxSession,
-    );
-    resolvedBy = "tmux";
-  } else {
-    matches = freshInstances.filter((instance) => instance.sessionId === sessionId);
-    resolvedBy = "session-id";
+  for (;;) {
+    const { freshInstances, exitedInstances } = await scanInstances(instancesDir, target);
+    ({ matches, resolvedBy } = matchInstances(freshInstances, target));
+    const reloading =
+      matches.length === 0 && matchInstances(exitedInstances, target).matches.length > 0;
+    if (!reloading || Date.now() >= deadline) break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
   }
   if (matches.length !== 1) {
     const label = targetName ?? tmuxSession ?? sessionId;

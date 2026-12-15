@@ -587,6 +587,47 @@ test("ignores a fresh heartbeat whose extension process has exited", async () =>
   }
 });
 
+test("waits for the replacement heartbeat while an extension reload is in progress", async () => {
+  const root = await mkdtemp(join(tmpdir(), "session-control-request-"));
+  try {
+    const exited = spawn(process.execPath, ["-e", ""]);
+    await new Promise((resolve) => exited.on("exit", resolve));
+    const instancesDir = join(root, "instances");
+    await mkdir(instancesDir, { recursive: true });
+    const writeHeartbeat = (generation, pid) =>
+      writeFile(
+        join(instancesDir, `session-1-${generation}.json`),
+        `${JSON.stringify({
+          sessionId: "session-1",
+          generation,
+          pid,
+          updatedAt: new Date().toISOString(),
+        })}\n`,
+      );
+    await writeHeartbeat("generation-old", exited.pid);
+    const run = await runRequest(root, [
+      "reload-extensions",
+      "--target-session",
+      "session-1",
+      "--timeout",
+      "3",
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await writeHeartbeat("generation-new", process.pid);
+    const { name, request } = await waitForRequest(root);
+    assert.deepEqual(request.target, {
+      sessionId: "session-1",
+      generation: "generation-new",
+    });
+    const receiptPath = join(root, "completed", name);
+    await mkdir(dirname(receiptPath), { recursive: true });
+    await writeFile(receiptPath, `${JSON.stringify({ status: "completed" })}\n`);
+    assert.equal((await run.exit).code, 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("target name prefers a fresh tmux identity over session-name fallbacks", async () => {
   const root = await mkdtemp(join(tmpdir(), "session-control-request-"));
   try {
