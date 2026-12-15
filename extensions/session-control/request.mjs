@@ -175,11 +175,13 @@ async function resolveTarget({ targetName, tmuxSession, sessionId }) {
   const deadline = Date.now() + RELOAD_WAIT_MS;
   let matches;
   let resolvedBy;
+  let reloading = false;
   for (;;) {
     const { freshInstances, exitedInstances } = await scanInstances(instancesDir, target);
     ({ matches, resolvedBy } = matchInstances(freshInstances, target));
-    const reloading =
-      matches.length === 0 && matchInstances(exitedInstances, target).matches.length > 0;
+    if (matches.length > 0) break;
+    // Once a reload is seen, keep waiting even if the old heartbeat ages out.
+    reloading ||= matchInstances(exitedInstances, target).matches.length > 0;
     if (!reloading || Date.now() >= deadline) break;
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
