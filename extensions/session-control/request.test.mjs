@@ -545,6 +545,48 @@ test("rejects multiple fresh generations for one session ID", async () => {
   }
 });
 
+test("ignores a fresh heartbeat whose extension process has exited", async () => {
+  const root = await mkdtemp(join(tmpdir(), "session-control-request-"));
+  try {
+    const exited = spawn(process.execPath, ["-e", ""]);
+    await new Promise((resolve) => exited.on("exit", resolve));
+    const instancesDir = join(root, "instances");
+    await mkdir(instancesDir, { recursive: true });
+    for (const [generation, pid] of [
+      ["generation-old", exited.pid],
+      ["generation-new", process.pid],
+    ]) {
+      await writeFile(
+        join(instancesDir, `session-1-${generation}.json`),
+        `${JSON.stringify({
+          sessionId: "session-1",
+          generation,
+          pid,
+          updatedAt: new Date().toISOString(),
+        })}\n`,
+      );
+    }
+    const run = await runRequest(root, [
+      "reload-extensions",
+      "--target-session",
+      "session-1",
+      "--timeout",
+      "3",
+    ]);
+    const { name, request } = await waitForRequest(root);
+    assert.deepEqual(request.target, {
+      sessionId: "session-1",
+      generation: "generation-new",
+    });
+    const receiptPath = join(root, "completed", name);
+    await mkdir(dirname(receiptPath), { recursive: true });
+    await writeFile(receiptPath, `${JSON.stringify({ status: "completed" })}\n`);
+    assert.equal((await run.exit).code, 0);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("target name prefers a fresh tmux identity over session-name fallbacks", async () => {
   const root = await mkdtemp(join(tmpdir(), "session-control-request-"));
   try {

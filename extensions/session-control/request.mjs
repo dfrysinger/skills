@@ -98,6 +98,19 @@ if (targetCount !== 1) {
 const timeoutSeconds = Number(options.timeout ?? "15");
 if (!Number.isFinite(timeoutSeconds) || timeoutSeconds < 0) usage("invalid --timeout");
 
+// An extension reload replaces the extension process, but the old heartbeat
+// stays fresh until it ages out. Heartbeats are local, so a heartbeat whose
+// process has exited cannot be the target. Heartbeats without a pid stay live.
+function extensionProcessAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
+}
+
 async function resolveTarget({ targetName, tmuxSession, sessionId }) {
   const instancesDir = join(root, "instances");
   let names;
@@ -120,7 +133,8 @@ async function resolveTarget({ targetName, tmuxSession, sessionId }) {
         instance.generation &&
         Number.isFinite(age) &&
         age >= 0 &&
-        age <= 15_000
+        age <= 15_000 &&
+        extensionProcessAlive(instance.pid)
       ) {
         freshInstances.push(instance);
       }
