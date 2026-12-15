@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -336,6 +336,30 @@ async function writeHeartbeatSnapshot() {
     }
     return false;
   }
+}
+
+// Heartbeats are never removed on exit, and every reader scans them all.
+// Anything unchanged for an hour belongs to a dead extension process.
+async function pruneStaleInstances() {
+  let names;
+  try {
+    names = await readdir(instancesDir);
+  } catch {
+    return;
+  }
+  let removed = 0;
+  for (const name of names) {
+    const path = join(instancesDir, name);
+    try {
+      if (Date.now() - (await stat(path)).mtimeMs > 60 * 60_000) {
+        await rm(path, { force: true });
+        removed += 1;
+      }
+    } catch {
+      // Another session may have removed or replaced it concurrently.
+    }
+  }
+  if (removed > 0) diagnostics.log("instances.pruned", { removed });
 }
 
 async function writeHeartbeat() {
@@ -1593,5 +1617,7 @@ await writeHeartbeat();
 setInterval(() => void writeHeartbeat(), 5_000);
 setInterval(() => void recoverStaleClaims(), 5_000);
 setInterval(() => void pump(), 500);
+setInterval(() => void pruneStaleInstances(), 60 * 60_000);
 setTimeout(() => void recoverStaleClaims(), 1_000);
 setTimeout(() => void pump(), 250);
+setTimeout(() => void pruneStaleInstances(), 1_000);
