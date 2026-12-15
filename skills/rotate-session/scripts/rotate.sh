@@ -145,79 +145,38 @@ COPILOT_BIN="$(command -v copilot 2>/dev/null || true)"
 }
 
 HOST_COMMAND="$(ps -ww -o command= -p "$HOST_PID" 2>/dev/null || true)"
+# ps joins argv with spaces, so the prompt and anything after it cannot be
+# recovered; everything before it is kept except options the launcher sets.
 HOST_OPTIONS="${HOST_COMMAND%% --interactive *}"
+HOST_OPTIONS="${HOST_OPTIONS%% --interactive=*}"
+HOST_OPTIONS="${HOST_OPTIONS%% --prompt=*}"
 HOST_OPTIONS="${HOST_OPTIONS%% -i *}"
-PERMISSION_FLAG=""
-PREFER_VERSION=""
-set_prefer_version() {
-  case "$1" in
-    [0-9]*)
-      case "$1" in
-        *[!0-9A-Za-z.-]*) ;;
-        *) PREFER_VERSION="$1"; return 0 ;;
-      esac
-      ;;
-  esac
-  echo "rotate.sh: current Copilot launch has an invalid --prefer-version value: $1" >&2
-  exit 1
-}
+HOST_OPTIONS="${HOST_OPTIONS%% --prompt *}"
+HOST_OPTIONS="${HOST_OPTIONS%% -p *}"
+PASS_OPTIONS=()
 set -f
 set -- $HOST_OPTIONS
+set +f
 [ "$#" -gt 0 ] && shift
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --remote)
+    --remote|--no-remote|--continue|--autopilot|--mode=*|--session-id=*|--new-session-id=*|--name=*|--resume=*)
       shift
       ;;
-    --no-remote)
+    --mode|--session-id|--new-session-id|--name|-n|-C)
       shift
+      [ "$#" -gt 0 ] && shift
       ;;
-    --allow-all|--yolo)
-      PERMISSION_FLAG="--allow-all"
+    --resume|-r)
       shift
-      ;;
-    --mode)
-      [ "$#" -ge 2 ] || {
-        echo "rotate.sh: current Copilot launch has an incomplete --mode option" >&2
-        exit 1
-      }
-      case "$2" in
-        interactive|plan|autopilot) shift 2 ;;
-        *) echo "rotate.sh: current Copilot launch mode is invalid: $2" >&2; exit 1 ;;
-      esac
-      ;;
-    --mode=interactive|--mode=plan|--mode=autopilot|--autopilot)
-      shift
-      ;;
-    --prefer-version)
-      [ "$#" -ge 2 ] || {
-        echo "rotate.sh: current Copilot launch has an incomplete --prefer-version option" >&2
-        exit 1
-      }
-      set_prefer_version "$2"
-      shift 2
-      ;;
-    --prefer-version=*)
-      set_prefer_version "${1#--prefer-version=}"
-      shift
-      ;;
-    --session-id|--new-session-id|--name|-C)
-      [ "$#" -ge 2 ] || {
-        echo "rotate.sh: current Copilot launch has an incomplete $1 option" >&2
-        exit 1
-      }
-      shift 2
-      ;;
-    --session-id=*|--new-session-id=*|--name=*)
-      shift
+      case "${1-}" in ""|-*) ;; *) shift ;; esac
       ;;
     *)
-      echo "rotate.sh: current Copilot launch option cannot be preserved safely: $1" >&2
-      exit 1
+      PASS_OPTIONS+=("$1")
+      shift
       ;;
   esac
 done
-set +f
 
 NEW="$(uuidgen 2>/dev/null | tr '[:upper:]' '[:lower:]')" || {
   echo "rotate.sh: could not allocate a replacement session ID" >&2
@@ -267,9 +226,8 @@ LAUNCH_EXIT="$RECOVERY_FILE.launch-exit"
   printf 'trap '\''status=$?; printf "%%s\\n" "$status" > %q'\'' EXIT\n' "$LAUNCH_EXIT"
   printf 'prompt=$(cat -- %q)\n' "$RECOVERY_FILE"
   printf '%q' "$COPILOT_BIN"
-  [ -z "$PREFER_VERSION" ] || printf ' --prefer-version %q' "$PREFER_VERSION"
+  for option in ${PASS_OPTIONS[@]+"${PASS_OPTIONS[@]}"}; do printf ' %q' "$option"; done
   printf ' --new-session-id=%q --name=%q' "$NEW" "$PANE_NAME"
-  [ -z "$PERMISSION_FLAG" ] || printf ' %q' "$PERMISSION_FLAG"
   [ -z "$AGENT_MODE" ] || printf ' --mode %q' "$AGENT_MODE"
   printf ' -C %q --interactive "$prompt" 2> >(tee -a %q >&2)\n' "$PANE_CWD" "$LOG"
 } >"$LAUNCHER" || {

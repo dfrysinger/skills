@@ -9,6 +9,7 @@ import {
   readdir,
   rename,
   rm,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -409,6 +410,7 @@ syncBuiltinESMExports();
 `,
     );
   }
+  await options.beforeStart?.(inbox);
   const child = spawn(process.execPath, [
     ...(options.injectIoFailures ? ["--import", preloadPath] : []),
     extensionPath,
@@ -560,6 +562,31 @@ async function waitForIoFailures(harness, count) {
   }
   assert.fail(`timed out waiting for ${count} injected I/O failures`);
 }
+
+test("startup prunes heartbeats left by long-dead sessions", async () => {
+  const hourAgo = new Date(Date.now() - 61 * 60_000);
+  const harness = await createHarness({}, {
+    beforeStart: async (inbox) => {
+      const instances = join(inbox, "instances");
+      await mkdir(instances, { recursive: true });
+      await writeFile(join(instances, "dead-session-old.json"), "{}\n");
+      await utimes(join(instances, "dead-session-old.json"), hourAgo, hourAgo);
+      await writeFile(join(instances, "recent-session-new.json"), "{}\n");
+    },
+  });
+  try {
+    const instances = join(harness.inbox, "instances");
+    await waitFor(async () => {
+      const names = await readdir(instances);
+      return names.includes("dead-session-old.json") ? undefined : names;
+    }, "stale heartbeat pruning");
+    const remaining = await readdir(instances);
+    assert.ok(remaining.includes("recent-session-new.json"));
+    assert.ok(remaining.some((name) => name.startsWith("test-session-")));
+  } finally {
+    await harness.stop();
+  }
+});
 
 test("heartbeat publication survives repeated ENOSPC and resumes SDK requests", async () => {
   const harness = await createHarness({}, { injectIoFailures: true });
