@@ -282,10 +282,15 @@ async function install({ copilotBin, mailTo, hour, minute }) {
   const resolvedCopilot = copilotBin.includes("/")
     ? resolve(copilotBin)
     : (await execFileAsync("/usr/bin/which", [copilotBin])).stdout.trim();
+  // Prefer the PATH entry (for example /opt/homebrew/bin/node) over the
+  // versioned path process.execPath resolves to, which a node upgrade removes.
+  const node = await execFileAsync("/usr/bin/which", ["node"])
+    .then(({ stdout }) => stdout.trim() || process.execPath)
+    .catch(() => process.execPath);
   const home = canaryHome();
   await mkdir(home, { recursive: true });
   const plist = plistFor({
-    node: process.execPath,
+    node,
     script: fileURLToPath(import.meta.url),
     copilotBin: resolvedCopilot,
     mailTo,
