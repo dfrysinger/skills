@@ -359,6 +359,8 @@ skills/
     templates/              # Optional starter files
   _lib/                     # Shared shell helpers used by skills
   NOTICE.md                 # Attribution for vendored skills
+extensions/                 # Copilot CLI SDK extensions (session control and others)
+scripts/extension-canary/   # Daily check that Copilot CLI updates keep the extensions working
 ```
 
 To add a public skill:

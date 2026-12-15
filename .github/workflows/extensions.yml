@@ -1,0 +1,38 @@
+name: Extensions
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "17 14 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run extension and canary tests
+        run: node --test extensions/*/*.test.mjs scripts/extension-canary/*.test.mjs
+
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the newest Copilot CLI
+        run: npm install --global @github/copilot@latest
+      - name: Unpack its bundled SDK into the cache
+        run: copilot --help > /dev/null
+      - name: Check the extensions against its SDK and flags
+        run: node scripts/extension-canary/contract.mjs
