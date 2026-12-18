@@ -73,7 +73,7 @@ Pick a route the host can actually run before starting.
   Locate the wrapper `authenticated-browse` ships, then screenshot directly:
 
   ```sh
-  PW="$(find "$HOME/.copilot/installed-plugins" -maxdepth 7 -type f \
+  PW="$(find "$HOME/.copilot/installed-plugins" "$HOME/.gemini/config/plugins" "$HOME/.agents/skills" "$HOME/code/skills/skills" -maxdepth 7 -type f \
     -name pw-session.sh -path '*authenticated-browse*' 2>/dev/null | head -1)"
   bash "$PW" screenshot http://localhost:3000/route out.png
   ```

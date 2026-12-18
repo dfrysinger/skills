@@ -25,6 +25,35 @@ If scheduling is unavailable, state that and leave the durable plan for
 manual resumption. Do not run Copilot's scheduling or autopilot commands
 from OpenCode. The rest of this skill is Copilot-specific.
 
+## Antigravity CLI (`agy`)
+
+When running in Google Antigravity CLI (`agy`), use Antigravity's native `schedule`
+and `manage_task` tools plus the bundled `agy-goal.mjs` Stop-hook helper instead of
+Copilot's `manage_schedule` or `enqueue-autopilot.sh`. Read
+[`references/agy-cli.md`](references/agy-cli.md) for the exact templates and lifecycle
+commands:
+
+- **Durable goal**: Arm the goal with
+  `node <skill-dir>/scripts/agy-goal.mjs set --objective "<objective>" --plan "<plan-path>"`.
+  The plugin's `unattended-goal` `Stop` hook blocks premature idle stops while `active`,
+  yields when background tasks/schedules are waiting (`fullyIdle: false`), and stops once
+  you run `agy-goal.mjs complete` (or `pause --reason "..."` for a genuine human-only gate).
+  Users may also invoke `/goal <objective>` directly.
+- **Schedules**: Use the native `schedule` tool (`ExactTiming: false`, `IsDaemon: false`,
+  never shell `sleep`):
+  - Normal implementation run: arm a four-hour charter check (`CronExpression: "0 */4 * * *"`)
+    and a separate hourly progress nudge (`CronExpression: "0 * * * *"`).
+  - Design-incubation mode: arm only a single 30-minute backstop (`CronExpression: "*/30 * * * *"`).
+  - Record returned task IDs in the plan's `schedule_registry`, verify with
+    `manage_task` (`Action: "list"`), and cancel them with `manage_task` (`Action: "kill"`)
+    plus `agy-goal.mjs complete` / `clear` when done or rotating sessions.
+- **Keep user requests visible**: Lead every scheduled reply with
+  `**Action needed from you:**` for any unresolved human-only action, and pause `agy-goal.mjs`
+  only if truly blocked on the user while keeping the scheduled backstop alive.
+- Do not run Copilot's `manage_schedule`, `enqueue-autopilot.sh`, or `self_compact`
+  from `agy`. The rest of this skill below is the Copilot CLI reference and shared
+  governance rules.
+
 For a long, unattended Copilot CLI run, four things keep the agent on
 course:
 

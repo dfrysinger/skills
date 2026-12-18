@@ -51,16 +51,26 @@ const grokMarketplacePath = config.emit.grokMarketplace ?? ".grok-plugin/marketp
 const grokPluginDirectory = config.emit.grokPluginDirectory ?? `plugins/${config.name}`;
 const grokPluginPath =
   config.emit.grokPlugin ?? `${grokPluginDirectory}/.grok-plugin/plugin.json`;
-const [copilotPlugin, claudePlugin, claudeMarketplace, codexPlugin, codexMarketplace, grokPluginManifest, grokMarketplace] =
-  await Promise.all([
-    readJson(config.emit.copilotPlugin),
-    readJson(config.emit.claudePlugin),
-    readJson(config.emit.claudeMarketplace),
-    readJson(config.emit.codexPlugin),
-    readJson(config.emit.copilotMarketplace),
-    readJson(grokPluginPath),
-    readJson(grokMarketplacePath),
-  ]);
+const antigravityPluginPath = config.emit.antigravityPlugin;
+const [
+  copilotPlugin,
+  claudePlugin,
+  claudeMarketplace,
+  codexPlugin,
+  codexMarketplace,
+  grokPluginManifest,
+  grokMarketplace,
+  antigravityPluginManifest,
+] = await Promise.all([
+  readJson(config.emit.copilotPlugin),
+  readJson(config.emit.claudePlugin),
+  readJson(config.emit.claudeMarketplace),
+  readJson(config.emit.codexPlugin),
+  readJson(config.emit.copilotMarketplace),
+  readJson(grokPluginPath),
+  readJson(grokMarketplacePath),
+  antigravityPluginPath ? readJson(antigravityPluginPath) : Promise.resolve(null),
+]);
 
 // Taken from the repo's own config rather than hardcoded, so this validator
 // serves any repo that carries a packaging.config.json.
@@ -72,6 +82,7 @@ for (const [label, manifest] of [
   ["Claude plugin", claudePlugin],
   ["Codex plugin", codexPlugin],
   ["Grok plugin", grokPluginManifest],
+  ...(antigravityPluginManifest ? [["Antigravity plugin", antigravityPluginManifest]] : []),
 ]) {
   assert(manifest.name === expectedName, `${label} name must be ${expectedName}`);
   assert(
@@ -85,6 +96,12 @@ for (const [label, manifest] of [
 }
 
 assert(codexPlugin.skills === expectedSkillsPath, "Codex plugin must expose ./skills/");
+if (antigravityPluginManifest && config.repository) {
+  assert(
+    antigravityPluginManifest.repository === config.repository,
+    "Antigravity plugin repository must match packaging.config.json",
+  );
+}
 assert(
   claudeMarketplace.name === expectedName,
   "Claude marketplace name must match the plugin name",

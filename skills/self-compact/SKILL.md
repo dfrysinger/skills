@@ -11,6 +11,17 @@ ask the user to run **Compact session** from the command palette. Give
 them the next prompt to send after compaction, with a link to the saved
 state. The Copilot procedure below does not apply to OpenCode.
 
+## Antigravity CLI (`agy`)
+
+In Google Antigravity CLI (`agy`), first save current decisions, pending work,
+verification state, and the exact next action in the durable work order or
+handoff (and verify any `agy-goal.mjs` goal state and `schedule` task IDs are
+recorded in the plan). Then ask the user to run `/compact` (slash commands are
+user-only in `agy`) and provide a short continuation prompt linking to the
+saved state. Active `schedule` tasks and `agy-goal.mjs` state survive
+in-conversation compaction. Do not run Copilot's `self_compact` tool from
+`agy`.
+
 Compact a Copilot CLI conversation through the plugin's `self_compact`
 extension tool. The tool queues `/compact` with a private brief behind the
 current turn, then queues one fixed continuation, so compaction runs as soon as

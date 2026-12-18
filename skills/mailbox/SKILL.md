@@ -1,7 +1,31 @@
 ---
 name: mailbox
-description: Hand a file or message to another named Copilot CLI, Claude Code, or Codex CLI session. Use when this session has produced a deliverable another named agent should pick up, or the user says to send something to an agent by name (e.g. "send this to juliett"). Addresses distinguish providers and computers; managed Windows sessions use provider-native wakeups, while macOS tmux remains a compatibility path.
+description: Hand a file or message to another named Copilot CLI, Claude Code, or Codex CLI session. Use when this session has produced a deliverable another named agent should pick up, the user says to send something to an agent by name (e.g. "send this to juliett"), a user message is "check mailbox; skip if empty", or the user says to check mail. The envelope is the pending file that mailbox.mjs check lists. Addresses distinguish providers and computers; managed Windows sessions use provider-native wakeups, while macOS tmux remains a compatibility path.
 ---
+
+## Antigravity CLI (`agy`) named sessions
+
+Agent Stack uses the address `agy:<name>` (or `agy:<name>@<machine>` for a
+configured remote mailbox route) and exports `MAILBOX_SELF_ADDRESS=agy:<name>`.
+When the `dfrysinger-skills` plugin is installed in `agy`, its root `hooks.json`
+automatically wires native mailbox delivery with no terminal keystrokes:
+
+- **`SessionStart` (`agy-mailbox-hook.mjs`)** records the workspace's
+  conversation ID for Agent Stack resume, surfaces any already-pending local
+  envelopes on startup, and launches a detached `agy-mailbox-watcher.mjs` (or
+  injects a one-time bootstrap hint to run
+  `node "$MAILBOX_SCRIPTS_DIR/agy-mailbox-watcher.mjs" --start` from a shell
+  command, since `agy` injects `ANTIGRAVITY_LS_ADDRESS` and
+  `ANTIGRAVITY_CSRF_TOKEN` into shell tool commands rather than hooks). The
+  detached watcher polls `agy:<name>` (and `agy:<name>@<machine>`), wakes the
+  live conversation via `agy agentapi send-message`, and exits automatically
+  when `agy` stops.
+- **`Stop` (`agy-mailbox-hook.mjs --event stop`)** surfaces newly arrived
+  pending envelopes before the session goes idle.
+- Run `node "$MAILBOX_SCRIPTS_DIR/mailbox.mjs" check` (or
+  `node <skill-dir>/scripts/mailbox.mjs check --name agy:<name>` if
+  `MAILBOX_SELF_ADDRESS` is unset), then `read <id>` and `ack <id>`. Do not
+  infer a bare Copilot address for `agy`.
 
 ## OpenCode named sessions
 
@@ -29,6 +53,7 @@ agent name, and optional machine.
 - User says "send this to <name>", "hand this off to <name>", "deliver X to <name>".
 - You have produced a concrete artifact (file, doc, summary) for another named agent session to consume.
 - You want to delegate a task to another live Copilot, Claude, or Codex session.
+- A user message is "check mailbox; skip if empty", with or without the `[mb:…]` marker, or the user says "check mail" / "any mailbox?".
 
 Do NOT use mailbox for:
 - Self-talk inside the same session (just write to disk normally).
@@ -38,8 +63,9 @@ Do NOT use mailbox for:
 ## How it works
 
 - **Identity = `[provider:]name[@machine]`.** Providers are `copilot`,
-  `claude`, and `codex`; an omitted provider means Copilot for compatibility.
-  `alpha`, `claude:alpha`, and `codex:alpha` are independent local mailboxes.
+  `claude`, `codex`, `opencode`, and `agy`; an omitted provider means Copilot
+  for compatibility. `alpha`, `claude:alpha`, `codex:alpha`, `opencode:alpha`,
+  and `agy:alpha` are independent local mailboxes.
   Add `@machine` only for cross-computer transport, such as
   `codex:alpha@surface-pro`. Agent Stack exports the exact
   `MAILBOX_SELF_ADDRESS` for every managed process. Invalid explicit identity
@@ -80,12 +106,18 @@ Do NOT use mailbox for:
   address is the portable status and handoff route from any computer. A bare
   name is only a same-machine convenience and must not establish durable write
   ownership.
-- **Local mailbox = mutable delivery state.** Unqualified envelopes land at
-  `$MAILBOX_LOCAL_ROOT/<recipient>/pending/<id>.json`, with attachments in a
+- **Local mailbox = the pending folder.** The envelope is
+  `$MAILBOX_LOCAL_ROOT/<path-key>/pending/<id>.json`, with attachments in the
   sibling `<id>/` directory. `MAILBOX_LOCAL_ROOT` defaults to
   `~/.copilot/mailbox`; legacy `MAILBOX_ROOT` remains a fallback for local-only
-  configurations. Reading, notification markers, watcher locks, retries, and
-  pending-to-delivered acknowledgement all stay on the local disk.
+  configurations. The path key is the bare name for Copilot (`alpha` →
+  `alpha/pending/`) and `_providers/<provider>/<name>` for Claude, Codex,
+  OpenCode, and Antigravity (`claude:alpha` → `_providers/claude/alpha/pending/`,
+  `codex:alpha` → `_providers/codex/alpha/pending/`, `agy:alpha` →
+  `_providers/agy/alpha/pending/`). `mailbox.mjs check` lists that folder
+  for this session. `read` and `ack` open and acknowledge an envelope there.
+  Wakeup markers, watcher locks, retries, and the pending-to-delivered move
+  stay on the local disk.
 - **Remote transport = immutable files.** Qualified envelopes are first staged
   under   `MAILBOX_STATE_ROOT/remote-outbox`, then copied to the provider-qualified
   address path under `$MAILBOX_REMOTE_ROOT`. Attachments are published
@@ -95,11 +127,10 @@ Do NOT use mailbox for:
   separate immutable receipt under `$MAILBOX_REMOTE_ROOT/receipts/`.
 - **Remote wakeup = recipient-local polling.** Each native watcher polls its
   exact local provider address plus the matching provider-qualified
-  `@machine` import address. Qualified mail is copied into the ordinary local
-  provider mailbox before notification.
-  New mail is bridged into the machine-local session-control request queue. Session-control
-  heartbeats, claims, locks, receipts, and logs remain local and must not be
-  placed in OneDrive.
+  `@machine` import address. Qualified mail is copied into that same local
+  pending folder before the wakeup nudge. The nudge is only the user message.
+  Session-control heartbeats, claims, locks, receipts, and logs remain local
+  and must not be placed in OneDrive.
 - **Wakeup = short natural-language nudge through the recipient agent.** Sender
   writes the envelope, then `mailbox-poke.sh` resolves the recipient backend.
   Copilot sessions receive `check mailbox; skip if empty` as a real user turn
@@ -134,10 +165,12 @@ Do NOT use mailbox for:
   `node "$env:MAILBOX_SCRIPTS_DIR\mailbox.mjs" check`; on POSIX,
   `node "$MAILBOX_SCRIPTS_DIR/mailbox.mjs" check`. If that environment variable
   is unavailable, resolve `scripts/mailbox.mjs` beside this skill and run its
-  `check` command.
-  If it reports `no pending mail`, say nothing and continue with whatever you
-  were doing — no visible turn output needed. If there IS mail, surface and act
-  on it per the receive workflow.**
+  `check` command. That command reads this session's pending folder. It is
+  the mailbox lookup. An empty session notification queue is not a mailbox
+  result, and it is not a reason to tell the user the box is empty.
+  If `check` reports `no pending mail`, say nothing and continue with whatever
+  you were doing — no visible turn output needed. If there IS mail, surface and
+  act on it per the receive workflow.**
 - **Resume-hook = the durable fallback.** If the recipient session is not
   running, the envelope remains in `pending/`. The watcher notices it after the
   computer syncs and a matching named Copilot session starts. Agent Stack may
@@ -180,6 +213,8 @@ and `ack` commands never operate directly on the shared transport.
 
 ## Receive (this session got mail)
 
+The mailbox is the pending folder in the local-mailbox bullet. On a wakeup, run `mailbox.mjs check` before answering. That command is the lookup.
+
 Three ways the receiver finds out:
 
 1. **Wakeup prompt arrives as a user message.** When you see "check mailbox; skip if empty", or are otherwise invoked as the `mailbox` skill with no args, run `node "$env:MAILBOX_SCRIPTS_DIR\mailbox.mjs" check` on Windows or `node "$MAILBOX_SCRIPTS_DIR/mailbox.mjs" check` on POSIX. If it reports `no pending mail`, the wakeup was a stale race (mail was acked in the meantime) — say nothing and continue. If mail IS present, surface it.
@@ -188,7 +223,7 @@ Three ways the receiver finds out:
 
 Workflow once you know there's mail:
 
-1. `node "$env:MAILBOX_SCRIPTS_DIR\mailbox.mjs" check` on Windows, or the equivalent POSIX path — list pending envelopes for this session. Outside Agent Stack, use `node .../mailbox.mjs check --name <[provider:]name>` or set `MAILBOX_SELF_ADDRESS`.
+1. `node "$env:MAILBOX_SCRIPTS_DIR\mailbox.mjs" check` on Windows, or the equivalent POSIX path — list pending envelopes for this session. `check` with no `--name` uses `MAILBOX_SELF_ADDRESS`. A Claude session's address is `claude:<name>`, a Codex session's is `codex:<name>`, an OpenCode session's is `opencode:<name>`, and an Antigravity CLI session's is `agy:<name>`. When that variable is unset, pass `--name` with the provider address. A bare name reads the Copilot folder and reports no pending mail while the provider folder still has the envelope.
 2. Use the same portable CLI's `read <id>` command for the full message and attachment paths.
 3. Surface summary + sender to the user concisely. Decide whether to act.
 4. After acting (or skipping), use its `ack <id>` command to move the envelope to `delivered/`.
@@ -287,7 +322,7 @@ still override the persisted machine and remote root for an explicit process.
   remained unchanged for two polls. Marker cleanup compares against every
   pending envelope file, not only that poll's attachment-ready subset, so a
   valid sender-side notification survives until the envelope is acknowledged.
-- **On a "check mailbox; skip if empty" wakeup, emit a REAL bash tool call** (proper function-call format) — never output literal `<invoke>` / XML-ish text as message content. Doing so makes the agent stall without ever running the check. If the current working directory's `readdir` is hanging (e.g. a OneDrive/File-Provider deadlock), `cd /tmp` first and list `~/.copilot/mailbox/<agent>/pending/` from there so the check can't hang on the cwd.
+- **On a "check mailbox; skip if empty" wakeup, emit a REAL bash tool call** (proper function-call format) — never output literal `<invoke>` / XML-ish text as message content. Doing so makes the agent stall without ever running the check. If the current working directory's `readdir` is hanging (e.g. a OneDrive/File-Provider deadlock), `cd /tmp` first and run `mailbox.mjs check` from there. A hand listing uses the path key from the local-mailbox bullet, for example `~/.copilot/mailbox/_providers/claude/alpha/pending/`.
 
 ## Verification
 

@@ -29,6 +29,12 @@ If the user names a recipient session ("send to juliett", "hand this to kilo", "
   --file <path-to-handoff-doc>
 ```
 
+On non-Copilot hosts (including Antigravity CLI `agy`, Claude Code, Codex CLI,
+and OpenCode), use `node "$MAILBOX_SCRIPTS_DIR/mailbox.mjs" send <recipient> ...`
+(or `~/.gemini/config/plugins/dfrysinger-skills/skills/mailbox/scripts/mailbox.mjs`
+for an `agy` plugin install) so provider-qualified addresses such as `agy:<name>`
+work portably.
+
 For a Copilot recipient with the plugin extension loaded, mailbox requests an
 SDK user turn through immediate delivery. An active turn receives the nudge
 through its steering lane; an idle session starts it normally. The extension
@@ -50,7 +56,9 @@ what shipped and why. A self-handoff writes the handoff doc, then starts a fresh
 conversation that reads the doc and continues.
 
 There are two ways to restart. **Prefer the soft reset** — it gives you the same
-clean slate without losing anything.
+clean slate without losing anything. On Antigravity CLI (`agy`) and OpenCode,
+follow the host-specific sections in `self-compact` (soft reset) and
+`rotate-session` (fresh conversation) rather than the Copilot SDK steps below.
 
 ### Soft reset (preferred): native SDK compaction
 
