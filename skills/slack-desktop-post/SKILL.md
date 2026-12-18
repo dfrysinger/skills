@@ -25,7 +25,7 @@ description: Drafts or posts a Slack message through the macOS desktop app in th
    Done when you can quote the bot grant or the user's review approval of this exact text and these artifact versions. Without one, a message to people is a handoff.
 2. **Pick the destination** from the channel book by ID, never by typing a name in Slack's switcher. For a DM you also need `--dm-id`, the DM's own conversation ID (`D…`): display names are not unique, so the script checks this ID, not the name. If the channel book lacks it, read the DM once by user ID (for example `slack_read_channel` with the user ID shows `Channel: DM (D…)`) and save it to the channel book. If the channel book marks a channel the user approved but hasn't joined, add `--join`: when the channel has no sidebar row, the script sends `/join #<name>` from whatever conversation is open, so Slack switches to it without coming forward. Joining is visible to the channel's members ("<user> joined"), so use `--join` only for channels the user approved posting to. `/join` finds the channel by name in the workspace Slack is showing, so `--name` must be the channel's current exact name: confirm it against the ID with `slack_search_channels` first. The script runs `/join` only when Slack's window shows `--workspace` and its page URL shows the `--team` ID, and otherwise uses the deep link. Done when you have `--team`, `--workspace`, `--channel-id` or `--user-id` with `--dm-id`, and the composer `--name` (channel name without `#`, or the DM person's display name).
 3. **Write it in the team's style.** Follow the matching example in the channel book. Mention people as plain `@handle`; the script refuses raw `<@U…>` tokens (exit 64) because they post as literal text. For bold, italics, lists, code blocks or links, check the channel book's **markup mode** line. If Slack's *Format messages with markup* preference is on, write the formatting as Slack markup in `--text` (`*bold*`, `_italic_`, `~strike~`, `` `code` ``, ```` ``` ```` blocks, `•` bullets, bare URLs); Slack renders it on send, and the script never brings Slack forward. Markup mode has no link text: `<url|text>` posts literally, so write the bare URL, or use `--html` when the link text matters. Otherwise write an HTML file and pass `--html FILE`, with `--text` set to exactly the plain text Slack will show (link text, not the URL); that paste needs Slack in front, so it waits for the user to stop typing. Recommend the markup preference to a user who minds Slack flickering in front, and record their answer in the channel book. Done when the text says what the user asked for.
-4. **Dry run** with neither `--send` nor `--leave`. If the script reports that Slack's web content is missing from macOS Accessibility, follow [Slack Accessibility](#slack-accessibility). Done at exit 0 with `staged:` showing the right window and text.
+4. **Dry run** with neither `--send` nor `--leave`. If the script reports that Slack's web content is missing from macOS Accessibility, or Slack looks stale, follow [Restarting Slack](#restarting-slack). Done at exit 0 with `staged:` showing the right window and text.
 5. **Hand off or send.**
    - **Handoff (default for people):** the same arguments plus `--leave`. Done at exit 0 (`left:`). Then take a screenshot (step 7) to confirm the draft is in the right channel, tell the user it is ready there and show the text in chat too, with every linked or attached artifact for review. Skip step 6; the user's send is the post.
    - **Revised or declined handoff:** when the user declines the message or asks for new wording, run the same destination arguments with `--clear` and no `--text`, then for new wording repeat steps 4 and 5 with the new text. `--clear` removes only the draft the script left, while the box still holds exactly that text and the user is not typing in Slack; a draft the user wrote or edited stays (exit 4). Done at exit 0 with `cleared:`, plus `left:` for new wording, which step 7 confirms.
@@ -33,7 +33,7 @@ description: Drafts or posts a Slack message through the macOS desktop app in th
    - **Short-lived authentication links:** when the grant covers opening the bot's link, add all four `--auth-*` arguments below to both the dry run and send. Use the private channel book's verified recipient, bot, command fragment and service origin. Have only one request outstanding for that user and command fragment. The script locates the message list before Send, then watches it in the same process for up to 15 seconds from Send, opening at most one matching fresh HTTPS link in the existing browser. It requires the posted command, a later reply with the expected bot name and APP badge, exact recipient mention and command fragment, and exact HTTPS origin. A dry run opens nothing.
    - Handle this link **before** channel read-back, screenshots or another model turn: those can outlast a short-lived challenge. The 15-second watch is a local deadline, not a claim about the service's expiry time. An ambiguous reply, changed destination, timeout or browser-launch failure stops following without resending the command (exit 9).
    - Inspect the resulting browser page and bot response before claiming authentication succeeded. Reuse the signed-in browser; opening may complete authentication without user input. If password, MFA, account selection or other protected input is actually required, show the ready prompt and hand only that input to the user. Never extract cookies/tokens or enter protected input. Keep challenge URLs out of the task record, and out of every log and capture while they are usable; retain a redacted success or pending result instead. For this send, read back or capture Slack (step 6, step 7, or exit 6's screenshot) only after the challenge can no longer be used: the bot or browser shows it was consumed, or the expiry recorded for that service in the channel book has passed. Until then, the script's redacted status is the only record; the bot's result replaces step 7's screenshot.
-6. **Prove it landed once, in the right place.** Read the channel back (for example `slack_read_channel` with `oldest` set just before the send; index lag can be 30+ seconds) and confirm the message appears exactly once. If it is missing, wait and read again; resend only after a screenshot also shows it absent. Bots usually reply in a thread; read it with `slack_read_thread`.
+6. **Prove it landed once, in the right place.** Read the channel back (for example `slack_read_channel` with `oldest` set just before the send; index lag can be 30+ seconds) and confirm the message appears exactly once. If it is missing, wait and read again; resend only after a screenshot also shows it absent. A stale Slack can show neither, so [restart it](#restarting-slack) before that check. Bots usually reply in a thread; read it with `slack_read_thread`.
 7. **Prove it rendered.** Run `../macos-background-app-control/scripts/capture_app.sh "Slack" /tmp/bgctl/post.png`, crop with PIL, and view it. Mentions must be highlighted names, links blue, emoji images. A read-back is not enough: it can show `<@U…|handle>` even when Slack rendered literal text. Done when the screenshot shows the message or draft as intended.
 8. **Log it** where the task keeps its record, with the time, channel and message timestamp.
 9. **Monitor replies after a send.** Reuse an existing watcher for the same conversation and task, or create one with the host's recurring scheduler (Copilot CLI: `manage_schedule`). Start with a read immediately, then poll every 10 minutes for up to 24 hours unless the task sets another cadence or deadline. A draft alone does not start a watcher; after a user-sent handoff is confirmed, use its actual message timestamp.
@@ -70,23 +70,36 @@ arbitrary login messages. Bot names are UI labels, not verified account IDs; use
 the known bot and service in a trusted conversation. `--html` and `--leave` are
 not supported with authentication following.
 
-## Slack Accessibility
+## Restarting Slack
 
-If macOS can read Slack's window but not its web content, the script asks
-Electron to expose the page. It gives Slack up to five seconds before
-navigating, or until the conversation-loading wait ends if a window appears
-during navigation. If the page is still missing, it stops without staging anything.
+Slack needs a restart in two cases:
 
-Ask the user to quit Slack normally, then run this in their terminal after
-Slack exits:
+- **Slack Accessibility: web content missing.** If macOS can read Slack's window but not its web
+  content, the script asks Electron to expose the page. It gives Slack up to
+  five seconds before navigating, or until the conversation-loading wait ends
+  if a window appears during navigation. If the page is still missing, it
+  stops without staging anything.
+- **Stale app.** Slack sometimes stops updating while still taking input. Signs:
+  staged text reads back empty and appears seconds later (exit 5 or 7, then
+  exit 4 on the next run); the message list and screenshots stop changing,
+  often with "N new items" in the window title; or Send clears the composer but
+  read-back never shows the post. Further runs repeat the failure, so stop
+  retrying and restart.
+
+A restart closes the user's Slack window, so tell the user what you saw and
+get their go-ahead first. Then either ask them to do it, or quit Slack normally
+yourself (`osascript -e 'tell application "Slack" to quit'`), wait for it to
+exit and for a 15 s pause in typing, and relaunch it:
 
 ```sh
 open -g -a Slack --args --force-renderer-accessibility=complete
 ```
 
 Slack can come forward even with `-g`. The launch flag applies to this Slack
-process only. Recovery is complete when a dry run in the self-DM stages the
-text, restores the composer, and exits 0.
+process only. Give Slack about 30 seconds to load. Recovery is complete when a
+dry run stages the text, restores the composer, and exits 0. After a send
+whose post never appeared, read the channel back and take a screenshot again
+before resending (step 6).
 
 ## Exit codes
 
@@ -96,9 +109,9 @@ text, restores the composer, and exits 0.
 | 2 | Screen locked or lock state unknown | Wait; retry later |
 | 3 | The open conversation's ID is not `--channel-id` or `--dm-id`; the window title is not `<name> (…` in workspace `--workspace`; the composer, its own Send button or the Paste menu is missing or ambiguous; the composer could not be read; or the script couldn't tell which app was in front, so it didn't bring Slack forward; or `--join`'s `/join` did not run, ran without opening the channel, or opened a different conversation | Check Slack is running, the IDs, `--name` and any open thread; retry once. If `/join` ran without opening the channel, it may be private or archived: ask the user to join it. If it opened a different conversation, `--name` may not match the ID and the user may have joined the wrong channel: tell them |
 | 4 | The composer already holds a draft, or gained one while `--html` waited for a typing pause, or the user may have typed in Slack while `--join`'s command was in the composer. With `--clear`: the draft is not exactly the one the script left, or Slack is in front and no 15 s pause in typing came within 5 minutes | If the message says it is the unedited draft the script left, run `--clear` (step 5). Otherwise leave it, show the draft in chat and ask the user to clear the box |
-| 5 | Staged text differs from `--text` (composer restored) | Fix `--text` or the HTML so they match; dry-run again |
-| 6 | Send state unknown: Send pressed but the composer did not clear or could not be read, or keys were pressed while staging and the text didn't match (Enter in Slack may have sent it; the composer is left as is, since the user may have typed in it) | Take a screenshot before anything else. Never resend until it proves the post is missing. If staged text is still in the box, show the user; never send or clear it yourself |
-| 7 | A check failed and the composer could not be restored, so staged text (or `--join`'s command) may remain; or `--clear` could not confirm the old draft was removed | Take a screenshot. If the text is there, show the user and ask them to clear it; never send it |
+| 5 | Staged text differs from `--text` (composer restored) | Fix `--text` or the HTML so they match; dry-run again. If the staged text was empty, Slack may be stale: see [Restarting Slack](#restarting-slack) |
+| 6 | Send state unknown: Send pressed but the composer did not clear or could not be read, or keys were pressed while staging and the text didn't match (Enter in Slack may have sent it; the composer is left as is, since the user may have typed in it) | Take a screenshot before anything else. Never resend until it proves the post is missing; a stale Slack's screenshot proves nothing, so [restart it](#restarting-slack) first. If staged text is still in the box, show the user; never send or clear it yourself |
+| 7 | A check failed and the composer could not be restored, so staged text (or `--join`'s command) may remain; or `--clear` could not confirm the old draft was removed | Take a screenshot. If the text is there, show the user and ask them to clear it; never send it. If the text showed up only after the run ended, Slack is stale: see [Restarting Slack](#restarting-slack) |
 | 8 | No 15 s pause in typing within 5 minutes, or the typing listener couldn't start, so Slack was not brought forward (`--html` paste or deep-link fallback) | If the deep link was needed, the conversation isn't in the user's sidebar: ask the user to join it or add it to the sidebar (Slack usually shows a Join button instead of a message box until they do), not to open it each time. For a channel the user approved, `--join` joins it without bringing Slack forward. Otherwise retry later or use markup mode. If the listener failed, allow input monitoring for the terminal |
 | 9 | Composer cleared after Send, but the authentication link was not opened or browser launch could not be confirmed | Read the existing request and browser result. Do not resend automatically or assume login failed |
 | 64 | Usage error, or a raw `<@…>`/`<#…>`/`<!here>` token | Fix the arguments; use `@handle` |
