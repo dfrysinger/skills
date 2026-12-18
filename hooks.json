@@ -1,0 +1,27 @@
+{
+  "mailbox-bridge": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./skills/mailbox/scripts/agy-mailbox-hook.mjs --event session-start",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./skills/mailbox/scripts/agy-mailbox-hook.mjs --event stop",
+        "timeout": 10
+      }
+    ]
+  },
+  "unattended-goal": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./skills/unattended-run/scripts/agy-goal-hook.mjs",
+        "timeout": 10
+      }
+    ]
+  }
+}

@@ -518,7 +518,7 @@ test("explicit copilot: address wakes through session-control with legacy state 
 function cliEnvironment(root, extra) {
   const env = {};
   for (const [name, value] of Object.entries(process.env)) {
-    if (/^(MAILBOX_|COPILOT_AGENT_|COPILOT_MAILBOX_|COPILOT_SESSION_INBOX|CLAUDE_CODE_|TMUX)/i.test(name)) {
+    if (/^(MAILBOX_|COPILOT_AGENT_|COPILOT_MAILBOX_|COPILOT_SESSION_INBOX|CLAUDE_CODE_|CODEX_APP_SERVER_|CODEX_LAUNCHER_|AGY_AGENT_STACK|ANTIGRAVITY_|TMUX)/i.test(name)) {
       continue;
     }
     env[name] = value;
@@ -1835,5 +1835,44 @@ test("a stale generation cannot record success after another generation owns the
       "socket-b",
       "a stale watcher must not remove its successor lock",
     );
+  });
+});
+
+test("agy provider addresses canonicalize, isolate storage, and skip terminal poke fallback", async () => {
+  await sandbox("agy-provider", async (root) => {
+    await writeCliConfiguration(root);
+    const parsed = mailboxCore.canonicalizeMailboxAddress("agy:alpha@mac-mini");
+    assert.equal(parsed.provider, "agy");
+    assert.equal(parsed.name, "alpha");
+    assert.equal(parsed.machine, "mac-mini");
+    assert.equal(parsed.address, "agy:alpha@mac-mini");
+    assert.equal(mailboxCore.mailboxPathKey("agy:alpha"), "_providers/agy/alpha");
+
+    const mailbox = createMailbox({
+      mailboxRoot: join(root, "mailbox"),
+      remoteMailboxRoot: null,
+      stateRoot: join(root, "state"),
+      machineName: null,
+      terminalPokeCli: "/nonexistent/mailbox-poke.sh",
+    });
+    const sent = await mailbox.send({
+      recipient: "agy:alpha",
+      sender: "claude:bravo",
+      summary: "agy delivery",
+      message: "native watcher only",
+      wake: true,
+    });
+    assert.equal(sent.wakeup.status, "deferred");
+    assert.match(sent.wakeup.detail, /no agy wakeup adapter is active/);
+
+    const listed = await mailbox.list();
+    assert.ok(listed.some((entry) => entry.name === "agy:alpha" && entry.pending === 1));
+
+    const envRes = await runCli(root, ["check"], {
+      COPILOT_AGENT_NAME: "alpha",
+      AGY_AGENT_STACK: "1",
+    });
+    assert.notEqual(envRes.code, 0);
+    assert.match(envRes.stderr, /MAILBOX_SELF_ADDRESS/);
   });
 });

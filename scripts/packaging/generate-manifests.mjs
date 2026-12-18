@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 
 import { loadConfig, listSkillDirectories, resolveRepoRoot, serialize } from "./config.mjs";
 import {
+  antigravityPlugin,
   claudeMarketplace,
   claudePlugin,
   codexPlugin,
@@ -124,6 +125,9 @@ export async function generate(root, options = {}) {
       config.emit.grokPlugin ?? `${pluginDirectory}/.grok-plugin/plugin.json`,
       grokPlugin(config, version),
     ],
+    ...(config.emit.antigravityPlugin
+      ? [[config.emit.antigravityPlugin, antigravityPlugin(config, version)]]
+      : []),
   ];
   await ensureGrokSkillsLink(root, pluginDirectory);
 

@@ -92,6 +92,29 @@ export function grokPlugin(config, version) {
   };
 }
 
+// Antigravity discovers skills/ and hooks.json directly under the plugin root,
+// so it cannot express per-skill exclusions.
+export function antigravityPlugin(config, version) {
+  if (config.hostExclusions?.antigravity?.length) {
+    throw new Error(
+      "Antigravity discovers skills/ directly and cannot express exclusions, " +
+        `but hostExclusions.antigravity lists: ${config.hostExclusions.antigravity.join(", ")}`,
+    );
+  }
+  return {
+    name: config.name,
+    ...(config.displayName ? { displayName: config.displayName } : {}),
+    version,
+    description: config.description,
+    author: {
+      ...config.author,
+      ...(config.repository ? { url: config.repository.replace(/\/[^/]+$/, "") } : {}),
+    },
+    ...(config.repository ? { homepage: config.repository } : {}),
+    ...(config.repository ? { repository: config.repository } : {}),
+  };
+}
+
 export function grokMarketplace(config, version) {
   return {
     name: config.name,

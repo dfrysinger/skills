@@ -13,6 +13,24 @@ and give them a seed prompt that links to the handoff. The old conversation
 remains accessible through `/sessions`. Stop here; the Copilot rotation
 scripts below cannot rotate an OpenCode conversation.
 
+## Antigravity CLI (`agy`)
+
+Write a durable handoff in the current workspace with the task, decisions,
+files in progress, verification state, and next action. Record the old
+`ANTIGRAVITY_CONVERSATION_ID` and its artifact directory
+(`$ANTIGRAVITY_APP_DATA_DIR/brain/<conversation-id>`, usually
+`~/.gemini/antigravity-cli/brain/<conversation-id>`). Cancel any run-scoped
+`schedule` tasks via `manage_task` (`Action: "kill"`) and run
+`agy-goal.mjs clear` (or `complete`) so the old conversation's hooks and
+timers do not linger. Ask the user to start a fresh `agy` conversation
+(for example via `/clear` or a new `agy` launch in the same workspace) and
+give them a seed prompt linking to the handoff and telling the new session
+to re-arm any needed `schedule` tasks and `agy-goal.mjs` goal. In a named
+Agent Stack session, the `SessionStart` hook automatically updates the
+workspace's recorded conversation ID and binds the mailbox watcher to the
+new conversation. Stop here; the Copilot rotation scripts below cannot
+rotate an `agy` conversation.
+
 # rotate-session
 
 Copilot replays a session's whole event log on resume, so a session carried for

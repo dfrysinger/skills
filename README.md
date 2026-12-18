@@ -1,12 +1,33 @@
 # skills
 
-Reusable agent skills for [GitHub Copilot CLI](https://docs.github.com/copilot/concepts/agents/copilot-cli), Claude Code, Codex CLI, and Grok Build.
+Reusable agent skills for [GitHub Copilot CLI](https://docs.github.com/copilot/concepts/agents/copilot-cli), Claude Code, Codex CLI, Grok Build, Google Antigravity CLI (`agy`), and OpenCode.
 
 These skills help agents plan work, keep long tasks moving, review changes with independent models, verify real behavior, preserve context, and coordinate with other agent sessions.
 
 Inspired by [mattpocock/skills](https://github.com/mattpocock/skills).
 
 ## Install
+
+### Google Antigravity CLI (`agy`)
+
+```sh
+agy plugin install https://github.com/dfrysinger/skills
+```
+
+Or from a local checkout:
+
+```sh
+agy plugin install ~/code/skills
+```
+
+Installing as a native Antigravity plugin loads all skills plus the root
+`hooks.json` lifecycle hooks:
+- `unattended-goal` (`Stop` hook + `skills/unattended-run/scripts/agy-goal.mjs`):
+  enforces active `/unattended-run` goals alongside `agy`'s native `schedule` /
+  `manage_task` tools and `/goal` slash command.
+- `mailbox-bridge` (`SessionStart` + `Stop` hooks): spawns the native
+  `agy-mailbox-watcher.mjs` (`agy agentapi send-message`) for `agy:<name>`
+  sessions and records workspace-scoped conversation IDs for Agent Stack.
 
 ### OpenCode V2
 
@@ -346,11 +367,13 @@ Deep Review is not folded into this repository. Its orchestration is large enoug
 This repository contains curated, shareable skills loaded through host manifests. Personal or machine-specific skills should live outside this public plugin.
 
 ```text
-plugin.json                 # Copilot CLI skill allowlist
-.claude-plugin/plugin.json  # Claude Code skill allowlist
-.codex-plugin/plugin.json   # Codex plugin manifest
+plugin.json                       # Copilot CLI skill allowlist
+.antigravity-plugin/plugin.json   # Google Antigravity CLI (`agy`) plugin manifest
+hooks.json                        # Antigravity CLI lifecycle hooks (goal + mailbox)
+.claude-plugin/plugin.json        # Claude Code skill allowlist
+.codex-plugin/plugin.json         # Codex plugin manifest
 .grok-plugin/marketplace.json
-plugins/<name>/             # Grok plugin, with skills -> ../../skills
+plugins/<name>/                   # Grok plugin, with skills -> ../../skills
 skills/
   <name>/
     SKILL.md                # Skill prompt and protocol
@@ -370,11 +393,19 @@ To add a public skill:
 3. Run the repository validation.
 4. Commit the skill and manifest changes together.
 
-The Copilot and Claude manifests can omit a skill when the host already provides a native equivalent. The Codex manifest exposes the skills directory as a whole. Grok discovers `plugins/<name>/skills/` and also cannot omit a single skill.
+The Copilot and Claude manifests can omit a skill when the host already provides a native equivalent. The Codex and Antigravity manifests expose the skills directory as a whole. Grok discovers `plugins/<name>/skills/` and also cannot omit a single skill.
 
 Personal-only skills can live under `~/.copilot/skills/<name>/` and be reloaded with `/skills reload`.
 
 ## Update
+
+### Google Antigravity CLI (`agy`)
+
+Re-running `agy plugin install` replaces the installed copy in place:
+
+```sh
+agy plugin install https://github.com/dfrysinger/skills
+```
 
 ### GitHub Copilot CLI
 
@@ -415,7 +446,7 @@ Start a new Grok session after the update.
 
 If you republish this collection:
 
-1. Change the `name` field in `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and the Grok plugin manifest.
+1. Change the `name` field in `plugin.json`, `.antigravity-plugin/plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, and the Grok plugin manifest.
 2. Review every host-specific path, personal default, companion-project link, and platform requirement.
 3. Keep the attribution in [`skills/NOTICE.md`](./skills/NOTICE.md) for vendored material.
 

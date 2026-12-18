@@ -108,7 +108,7 @@ function validateName(name, label = "mailbox name") {
   return name;
 }
 
-const MAILBOX_PROVIDERS = new Set(["copilot", "claude", "codex", "opencode"]);
+const MAILBOX_PROVIDERS = new Set(["copilot", "claude", "codex", "opencode", "agy"]);
 
 export function canonicalizeMailboxAddress(address) {
   if (typeof address !== "string") {
@@ -473,7 +473,8 @@ export async function resolveOwnAddress(explicitAddress) {
     process.env.CLAUDE_CODE_MESSAGING_SOCKET ||
     process.env.CODEX_AGENT_STACK_REMOTE_TOKEN ||
     process.env.CODEX_APP_SERVER_ENDPOINT ||
-    process.env.CODEX_LAUNCHER_PID
+    process.env.CODEX_LAUNCHER_PID ||
+    process.env.AGY_AGENT_STACK
   ) {
     throw new Error(
       "MAILBOX_SELF_ADDRESS is required for an Agent Stack provider session",
@@ -1574,7 +1575,11 @@ export function createMailbox(options = {}) {
       if (parsedMailbox.provider !== "copilot") {
         const adapter = wakeupAdapters[parsedMailbox.provider];
         if (!adapter) {
-          if (terminalPokeCli && parsedMailbox.provider !== "opencode") {
+          if (
+            terminalPokeCli &&
+            parsedMailbox.provider !== "opencode" &&
+            parsedMailbox.provider !== "agy"
+          ) {
             const attemptId = await notificationAttemptId(
               mailboxAddress,
               newest.id,

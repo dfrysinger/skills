@@ -71,7 +71,7 @@ The skill ships two files under `scripts/`:
 Locate the wrapper before each command run:
 
 ```sh
-PW="$(find "$HOME/.copilot/installed-plugins" -maxdepth 7 -type f -name pw-session.sh -path '*authenticated-browse*' 2>/dev/null | head -1)"
+PW="$(find "$HOME/.copilot/installed-plugins" "$HOME/.gemini/config/plugins" "$HOME/.agents/skills" "$HOME/code/skills/skills" -maxdepth 7 -type f -name pw-session.sh -path '*authenticated-browse*' 2>/dev/null | head -1)"
 [ -x "$PW" ] || { echo "authenticated-browse skill not found on disk"; exit 1; }
 ```
 

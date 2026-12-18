@@ -25,6 +25,7 @@ library call for a rubber-duck pass regardless of where they run.
 | Claude Code | `codex exec -m <gpt-model> --sandbox read-only --skip-git-repo-check` |
 | Codex CLI | `claude -p --model <opus-model>` |
 | OpenCode | Use `claude -p --model <opus-model>` when the current model is GPT, or `codex exec -m <gpt-model> --sandbox read-only --skip-git-repo-check` when it is Claude. For other families, use either available reviewer. |
+| Antigravity CLI (`agy`) | Use `claude -p --model <opus-model>` when the current model is Gemini or GPT, or `codex exec -m <gpt-model> --sandbox read-only --skip-git-repo-check` when it is Claude (or Gemini when preferring GPT). Never review with the same model family driving the session. |
 
 Model identifiers move between generations. Resolve the current full,
 non-mini, non-codex model at session start rather than trusting an example.
