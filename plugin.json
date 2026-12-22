@@ -1,6 +1,6 @@
 {
   "name": "dfrysinger-skills",
-  "version": "0.108.76",
+  "version": "0.108.77",
   "description": "Agent skills I use day-to-day with GitHub Copilot CLI and other coding agents.",
   "author": {
     "name": "Daniel Frysinger"
@@ -23,6 +23,7 @@
     "./skills/macos-background-app-control",
     "./skills/macos-photos-library",
     "./skills/mailbox",
+    "./skills/pr-review",
     "./skills/prompt-engineering",
     "./skills/prototype",
     "./skills/rotate-session",
