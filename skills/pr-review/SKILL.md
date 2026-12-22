@@ -28,32 +28,49 @@ partial; never reconstruct missing lines.
 annotated code/config, test, prose, generated, binary or unavailable. Record
 renames and deletions too.
 
-## 2. Give the reader a map and a short language primer
+## 2. Teach the architecture before the code
 
 Start from the [worked page template](templates/review.html). Replace its
-illustrative content. Keep its three destinations: **Architecture**, **Reading
-the diffs**, then **one chapter per PR**. For one PR, keep one chapter.
+illustrative content. Lead with the outcome in one sentence, then the
+architecture diagrams and their numbered explanations, the language primer,
+and finally one chapter per PR in dependency order.
 
-- **Architecture.** Show the outcome first, then a numbered picture of one
-  real journey from input to result. Draw the steps the product actually
-  performs; link tests as evidence beside the steps they exercise, not as
-  calls in the production path. Compare before and after if that
-  explains the change; a new feature need not have a Before. For changes
-  without a runtime path, map the affected contract, configuration or
-  document to what its consumer sees. Reuse an accurate existing diagram's
-  numbers. Explain each step briefly; name the real risks or limits.
-- **Code map.** Annotate the after-state diagram with code callouts or put a
-  keyed table directly below it: **Step | PR | file, symbol and lines | why
-  here**. Link to the exact chunk in this page; add revision-pinned source
-  links when available. Use final-tip locations for the assembled architecture
-  and mark historical or removed code at the revision where it exists.
+- **Load `adr` for its diagram process.** Read the closest committed ADR and its
+  diagram if there is one. Reuse its drawing and numbers where they match the
+  reviewed code; redraw what differs. Embed the visuals in the offline guide.
+  Borrow the diagram process, not the ADR's decision record or approval status.
+- **Draw the comparison.** Show **Before** at the first PR's comparison base
+  and **After** at the final reviewed head. These are code revisions, not
+  deployment claims. Trace the same input to its result in both pictures.
+  For a change to who owns a part, how many copies exist, or who can reach
+  it, start from `adr`'s paired-architecture-maps template and its SVG, not
+  the page template's inbox flow. Stack two full-width maps with the same landmarks;
+  draw each instance once under its owner, with routes to the parts it uses.
+  For a change to the steps of one journey, use side-by-side mapped flows.
+  Show additions, removals and changed jobs in the drawing itself.
+  A table or a description of Before beside an After-only picture is not a
+  comparison. If the feature genuinely has
+  no prior counterpart, say so and draw only the new architecture. If the
+  baseline is unavailable, label that gap instead. For non-runtime changes,
+  draw what the consumer reads or does. Link tests as evidence, not runtime calls.
+- **Explain the elements.** Label each element with its job. Put a linked
+  number on each part or interaction the reader needs explained; keep quiet
+  context labeled in place. Matched jobs share a number across states. Below
+  the diagrams give each number one matching heading: **what this part does**,
+  what changed or stayed the same, and why that matters. Link the explanation
+  to the exact PR chunk(s) that implement it; carry the same number back from
+  the diff. Ground each link in the PR, file, symbol and lines, here or in a
+  keyed code map. Add revision-pinned source links when available, citing
+  removed code at its own revision. State real limits
+  where they apply.
 - **Reading the diffs.** Explain `+`, `-`, context and `@@` once. Make a
   compact **You see | It means here** table from syntax in these changes,
   not a general language tutorial. End with a sentence connecting those
   constructs to the behavior the reader is about to follow.
 
-**Ready when:** the reader can pick a step, find its code without leaving the
-page, and recognize the syntax needed to start reading it.
+**Ready when:** before seeing a diff, the reader can trace the system in each
+supported state, point to what changed, and follow any numbered callout to
+its explanation and code (or a named evidence gap).
 
 ## 3. Teach each PR in reading order
 
@@ -104,8 +121,14 @@ Compare the displayed, HTML-decoded `+` and `-` lines against the pinned
 patch **per PR, file and hunk**, in order within a hunk, preserving duplicate
 lines and whitespace. Account for all paths and for each documented exception
 from step 3. Verify unique anchors, code-map links, step links and local
-assets. Open the finished page at reading width and follow one step from map
-to explanation to diff and test (or the explicit test gap). For a stack,
+assets. Open the finished page offline at the top. The first section after
+the title and outcome must be the architecture drawing, not review scope or
+a commit table. Move revision inventories and coverage notes to the chapters
+or an appendix; keep a missing-state label on the affected drawing.
+Inspect every diagram at desktop and
+narrow reading widths: labels and arrows stay legible and matches do not
+look like calls. Trace one route in both states where both exist, then follow
+a callout to its explanation, diff and test (or explicit test gap). For a stack,
 check at least one transition between chapters against the final overview.
 
 **Done when:** the checked page can be read locally, coverage and any gaps
