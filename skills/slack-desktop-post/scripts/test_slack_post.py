@@ -48,17 +48,18 @@ class RawTokenTest(unittest.TestCase):
 
 
 class Node:
-    def __init__(self, role, desc="", children=(), url=None, dom=None, value=None, title=""):
+    def __init__(self, role, desc="", children=(), url=None, dom=None, value=None, title="", cls=None):
         self.role, self.desc, self.children, self.parent, self.url = role, desc, list(children), None, url
         self.dom, self.value = dom, value
-        self.title = title
+        self.title, self.cls = title, cls
         for c in self.children:
             c.parent = self
 
 
 def fake_attr(e, name):
     return {"AXRole": e.role, "AXDescription": e.desc, "AXChildren": e.children, "AXParent": e.parent,
-            "AXURL": e.url, "AXDOMIdentifier": e.dom, "AXValue": e.value, "AXTitle": e.title}[name]
+            "AXURL": e.url, "AXDOMIdentifier": e.dom, "AXValue": e.value, "AXTitle": e.title,
+            "AXDOMClassList": e.cls}[name]
 
 
 class AuthFollowTest(unittest.TestCase):
@@ -311,6 +312,119 @@ class LeftDraftTest(unittest.TestCase):
         box.value = self.old
         self.assertEqual(self.run_deliver(box, clear=True)[0], 4)
         self.assertEqual(box.value, self.old)
+
+
+class ThreadReplyTest(unittest.TestCase):
+    ts = "1712345678.123456"
+
+    def setUp(self):
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(slack_post.drafts_path())
+
+    def thread_pane(self, ticked=0, shown=None, stale=None):
+        """Slack's thread pane: container ids keep the first-opened thread's ts (`stale`)."""
+        shown = shown or self.ts
+        stale = stale or shown
+        self.reply = Node("AXTextArea", "Reply to thread in team-chat", value="")
+        return Node("AXGroup", cls=["p-threads_flexpane"], children=[
+            Node("AXGroup", dom=f"C01-{stale}-thread-list-Thread_{shown}"),
+            Node("AXGroup", dom=f"C01-{stale}-thread-list-Thread_input", children=[
+                Node("AXGroup", children=[self.reply, Node("AXButton", "Send now")]),
+                Node("AXCheckBox", dom=f"p-thread_footer__broadcast_checkbox--C01-{shown}--Thread",
+                     value=ticked)])])
+
+    def run_deliver(self, pane_open=True, has_button=True, ticked=0, other_thread=None, press_fails=False,
+                    switch_while_staging=False, **mode):
+        self.main = Node("AXTextArea", "Message to team-chat", value="")
+        button = Node("AXButton", title="3 replies", cls=["c-link--button", "c-message__reply_count"])
+        parent = Node("AXGroup", dom="message-list_" + self.ts, children=[button] if has_button else [])
+        if other_thread:
+            first = [self.thread_pane(ticked, shown=other_thread, stale=self.ts)]
+        else:
+            first = [self.thread_pane(ticked)] if pane_open else []
+        right = Node("AXGroup", children=first)
+        web = Node("AXWebArea", url="https://app.slack.com/client/T01/C01", children=[
+            Node("AXList", children=[parent]), Node("AXGroup", children=[self.main, Node("AXButton", "Send now")]),
+            right])
+        win = Node("AXWindow", title="team-chat (Channel) - Acme - Slack", children=[web])
+        pressed = []
+
+        def perform(node, action):
+            pressed.append(node)
+            if press_fails:
+                return -25204
+            if node is button:
+                right.children[:] = [self.thread_pane(ticked, stale=other_thread)]
+                right.children[0].parent = right
+            return 0
+
+        def copy(node, key, unused):
+            return 0, [win] if key == "AXWindows" else fake_attr(node, key)
+
+        ax = SimpleNamespace(
+            AXUIElementCreateApplication=lambda pid: None, AXUIElementCopyAttributeValue=copy,
+            AXUIElementPerformAction=perform,
+            AXUIElementSetAttributeValue=lambda n, k, v: setattr(n, "value", v))
+        args = SimpleNamespace(team="T01", workspace="Acme", name="team-chat", channel_id="C01", text="thanks!",
+                               send=False, leave=False, clear=False, join=False, auth_origin=None, thread_ts=self.ts)
+        vars(args).update(mode)
+        err = io.StringIO()
+        clock = [0.0]
+
+        def sleep(t):
+            clock[0] += t
+            if switch_while_staging and t == 0.8:
+                # The user opens another thread; Slack reuses the pane and its reply box.
+                pane = right.children[0]
+                pane.children[0].dom = "C01-1712345678.123456-thread-list-Thread_1712345600.000001"
+                pane.children[1].children[1].dom = "p-thread_footer__broadcast_checkbox--C01-1712345600.000001--Thread"
+                self.reply.value = "someone else's words"
+
+        with mock.patch.dict(sys.modules, {"ApplicationServices": ax}), \
+                mock.patch.object(slack_post.time, "sleep", side_effect=sleep), \
+                mock.patch.object(slack_post.time, "time", side_effect=lambda: clock[0]), \
+                mock.patch.object(slack_post, "frontmost_pid", return_value=2), \
+                mock.patch.object(slack_post.InputWatch, "running", True), \
+                mock.patch.object(slack_post, "seconds_since_keypress", return_value=float("inf")), \
+                mock.patch.object(slack_post, "seconds_since_click", return_value=float("inf")), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = slack_post.deliver(args, 1, SimpleNamespace(hand_back=lambda **kwargs: None), "C01", None)
+        return code, err.getvalue(), pressed, button
+
+    def test_leaves_the_reply_in_the_open_thread_not_the_channel_composer(self):
+        code, _, pressed, _ = self.run_deliver(leave=True)
+        self.assertEqual((code, self.reply.value, self.main.value), (0, "thanks!", ""))
+        self.assertEqual(pressed, [])
+        with slack_post.left_drafts() as drafts:
+            self.assertEqual(drafts, {f"T01/C01/{self.ts}": "thanks!"})
+
+    def test_opens_a_closed_thread_from_its_replies_button(self):
+        code, _, pressed, button = self.run_deliver(pane_open=False, leave=True)
+        self.assertEqual((code, pressed, self.reply.value, self.main.value), (0, [button], "thanks!", ""))
+
+    def test_switches_a_reused_pane_whose_ids_keep_another_threads_timestamp(self):
+        code, _, pressed, button = self.run_deliver(other_thread="1712345600.000001", leave=True)
+        self.assertEqual((code, pressed, self.reply.value, self.main.value), (0, [button], "thanks!", ""))
+
+    def test_presses_a_failing_replies_button_only_once(self):
+        code, err, pressed, button = self.run_deliver(pane_open=False, press_fails=True, leave=True)
+        self.assertEqual((code, pressed), (3, [button]))
+        self.assertIn("pressing the replies button failed", err)
+
+    def test_never_writes_to_the_reply_box_after_the_thread_changes(self):
+        code, err, _, _ = self.run_deliver(switch_while_staging=True)
+        self.assertEqual((code, self.reply.value, self.main.value), (7, "someone else's words", ""))
+        self.assertIn("reply box was left untouched", err)
+
+    def test_refuses_when_the_thread_cannot_be_opened(self):
+        code, err, _, _ = self.run_deliver(pane_open=False, has_button=False, leave=True)
+        self.assertEqual((code, self.main.value), (3, ""))
+        self.assertIn("open the thread in Slack", err)
+
+    def test_refuses_when_also_send_to_channel_is_ticked(self):
+        code, err, _, _ = self.run_deliver(ticked=1, send=True)
+        self.assertEqual((code, self.reply.value, self.main.value), (3, "", ""))
+        self.assertIn("Also send to team-chat", err)
 
 
 class SendButtonTest(unittest.TestCase):
@@ -792,6 +906,18 @@ class UsageTest(unittest.TestCase):
             with self.subTest(extra=extra), mock.patch.object(slack_post, "lock_state") as lock:
                 sys.argv = ["slack_post.py", "--team", "E1", "--workspace", "Acme", "--channel-id", "C1",
                             "--name", "x", *extra]
+                with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
+                    main()
+                self.assertEqual(cm.exception.code, 64)
+                lock.assert_not_called()
+
+    def test_thread_ts_must_be_a_timestamp_and_excludes_auth_following(self):
+        auth = ["--auth-user", "tester", "--auth-sender", "Helper",
+                "--auth-command", "hi", "--auth-origin", "https://auth.example.com", "--send"]
+        for extra in (["--thread-ts", "1712345678"], ["--thread-ts", "1712345678.123456", *auth]):
+            with self.subTest(extra=extra), mock.patch.object(slack_post, "lock_state") as lock:
+                sys.argv = ["slack_post.py", "--team", "E1", "--workspace", "Acme", "--channel-id", "C1",
+                            "--name", "x", "--text", "hi", *extra]
                 with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as cm:
                     main()
                 self.assertEqual(cm.exception.code, 64)

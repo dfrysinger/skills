@@ -12,7 +12,9 @@ a 15 s pause in the user's typing), and never moves the pointer. Exit codes:
      title not '<name> (…' in the workspace; composer, its own Send button, or the
      Paste menu not found or ambiguous; composer unreadable; the frontmost app is
      unknown, so Slack is not brought forward; --join's /join did not run (composer
-     restored), ran without opening the channel, or opened a different conversation
+     restored), ran without opening the channel, or opened a different conversation;
+     with --thread-ts, the thread is not open and its replies button did not open it,
+     or its 'Also send to <channel>' box is ticked or unconfirmed
   4  composer already holds a draft that --clear may not remove (not the unedited
      draft this script left, or the user may be typing in Slack), or gained one while --html
      waited, or the user may have typed in Slack while --join's command was in the
@@ -165,6 +167,9 @@ def paste_rich(pid, box, html, plain, attr, set_attr, perform, focus, still_ther
         pb.setString_forType_(plain, AppKit.NSPasteboardTypeString)
         ours = pb.changeCount()
         # Reading the clipboard can block on another app; recheck right before Slack comes forward.
+        # The destination check takes ~0.15 s, so it runs before the typing check, not after it.
+        if not still_there():
+            return "moved"
         if not InputWatch.running:
             return "unwatched"
         if seconds_since_keypress() < TYPING_PAUSE:
@@ -418,6 +423,69 @@ def sidebar_target(win, cid, attr):
         return None
     kids = attr(rows[0], "AXChildren") or []
     return kids[0] if kids else None
+
+
+THREAD_TS = re.compile(r"^\d{9,11}\.\d{6}$")
+
+
+def find_all(root, attr, match, depth=60):
+    hits = []
+
+    def walk(e, d=0):
+        if d > depth:
+            return
+        if match(e):
+            hits.append(e)
+            return
+        for c in attr(e, "AXChildren") or []:
+            walk(c, d + 1)
+
+    if root is not None:
+        walk(root)
+    return hits
+
+
+def thread_input(win, cid, ts, attr):
+    """The open thread pane's reply area when it shows parent `ts` in conversation `cid`, or None.
+
+    Slack reuses the pane when another thread opens, so the pane's container ids
+    can keep an earlier thread's timestamp. The thread on show is identified by
+    its parent message row or its 'Also send' checkbox, which both carry the
+    current parent timestamp.
+    """
+    panes = find_all(win, attr, lambda e: "p-threads_flexpane" in (attr(e, "AXDOMClassList") or []))
+    if len(panes) != 1:
+        return None
+    areas = find_all(panes[0], attr, lambda e: str(attr(e, "AXDOMIdentifier") or "").endswith(
+        "-thread-list-Thread_input"))
+    if len(areas) != 1:
+        return None
+    parent = find_all(panes[0], attr, lambda e: str(attr(e, "AXDOMIdentifier") or "").endswith(
+        f"-thread-list-Thread_{ts}"))
+    if parent or thread_broadcast(areas[0], cid, ts, attr) is not None:
+        return areas[0]
+    return None
+
+
+def thread_broadcast(win, cid, ts, attr):
+    """The thread's 'Also send to <channel>' checkbox, or None (DM threads have none)."""
+    want = f"p-thread_footer__broadcast_checkbox--{cid}-{ts}--Thread"
+    hits = find_all(win, attr, lambda e: attr(e, "AXRole") == "AXCheckBox" and attr(e, "AXDOMIdentifier") == want)
+    return hits[0] if len(hits) == 1 else None
+
+
+def reply_count_button(win, ts, attr):
+    """The 'N replies' button on parent message `ts` in the message list, or None.
+
+    Pressing it opens the thread pane without bringing Slack forward. A parent
+    that has no replies yet, or is scrolled out of the loaded list, has none.
+    """
+    rows = find_all(win, attr, lambda e: attr(e, "AXDOMIdentifier") == f"message-list_{ts}", depth=45)
+    if len(rows) != 1:
+        return None
+    buttons = find_all(rows[0], attr, lambda e: attr(e, "AXRole") == "AXButton"
+                       and "c-message__reply_count" in (attr(e, "AXDOMClassList") or []))
+    return buttons[0] if len(buttons) == 1 else None
 
 
 def is_destination_title(title, name, workspace):
@@ -743,6 +811,9 @@ def main() -> int:
     p.add_argument("--join", action="store_true",
                    help="if the channel is not in the sidebar, send '/join #<name>' from the open conversation "
                         "so Slack stays behind; joining is visible to the channel. Needs --channel-id")
+    p.add_argument("--thread-ts",
+                   help="reply in the thread under this parent message timestamp, e.g. 1712345678.123456; the "
+                        "thread opens from the parent's 'N replies' button unless it is already open")
     p.add_argument("--auth-user", help="authorized authentication reply's exact @handle, without @")
     p.add_argument("--auth-sender", help="expected bot's displayed name (reply must also have APP badge)")
     p.add_argument("--auth-command", help="exact command fragment echoed by the authentication reply")
@@ -782,6 +853,11 @@ def main() -> int:
         p.error("--join only applies with --channel-id")
     if a.join and not JOIN_NAME.match(a.name):
         p.error("--join needs --name to be the exact channel name without # (lowercase letters, digits, . _ -)")
+    if a.thread_ts is not None:
+        if not THREAD_TS.match(a.thread_ts):
+            p.error("--thread-ts must be a Slack message timestamp such as 1712345678.123456")
+        if a.auth_origin is not None:
+            p.error("authentication following does not support --thread-ts")
     target = a.channel_id or a.dm_id
 
     if not a.clear and not a.text.strip():
@@ -920,6 +996,7 @@ def deliver(a, pid, focus, target, html) -> int:
                 if note:
                     print("focus:", note)
 
+    thread = getattr(a, "thread_ts", None)
     label = f"Message to {a.name}"
 
     def is_destination(title):
@@ -930,6 +1007,7 @@ def deliver(a, pid, focus, target, html) -> int:
     conversation = None
     boxes = []
     renderer_requested = renderer_missing = False
+    opened_thread = False
     deadline = time.time() + 10
     while time.time() < deadline:
         time.sleep(1)
@@ -945,17 +1023,20 @@ def deliver(a, pid, focus, target, html) -> int:
             renderer_requested = True
         if conversation != target or not is_destination(title):
             continue
-        boxes = []
-
-        def walk(e, d=0):
-            if d > 60:
-                return
-            if attr(e, "AXRole") == "AXTextArea" and str(attr(e, "AXDescription") or "") == label:
-                boxes.append(e)
-            for c in attr(e, "AXChildren") or []:
-                walk(c, d + 1)
-
-        walk(win)
+        if thread:
+            area = thread_input(win, target, thread, attr)
+            if area is None:
+                if not opened_thread:
+                    button = reply_count_button(win, thread, attr)
+                    if button is not None:
+                        opened_thread = "pressed" if AXUIElementPerformAction(button, "AXPress") == 0 else "failed"
+                        if opened_thread == "pressed":
+                            print("navigate: opened the thread from its replies button")
+                continue
+            boxes = find_all(area, attr, lambda e: attr(e, "AXRole") == "AXTextArea")
+        else:
+            boxes = find_all(win, attr, lambda e: attr(e, "AXRole") == "AXTextArea"
+                             and str(attr(e, "AXDescription") or "") == label)
         if boxes:
             break
     print("window:", title)
@@ -970,19 +1051,47 @@ def deliver(a, pid, focus, target, html) -> int:
         print(f"window title does not show '{a.name} (…' in workspace '{a.workspace}'; refusing to stage",
               file=sys.stderr)
         return 3
+    if thread and thread_input(win, target, thread, attr) is None:
+        why = {"pressed": "Slack did not open it after pressing the replies button",
+               "failed": "pressing the replies button failed"}.get(
+            opened_thread, "the parent message is not loaded in the message list or has no replies yet")
+        print(f"thread {thread} is not open ({why}); ask the user to open the thread in Slack, then retry",
+              file=sys.stderr)
+        return 3
     if len(boxes) != 1:
-        print(f"expected one composer '{label}', found {len(boxes)}", file=sys.stderr)
+        print(f"expected one {'thread reply box' if thread else 'composer'} '{label}', found {len(boxes)}",
+              file=sys.stderr)
         return 3
     box = boxes[0]
+    if thread:
+        label = str(attr(box, "AXDescription") or "")
+        print("thread:", thread)
     if send_button_for(box, attr) is None:
         print(f"no single Send button belongs to composer '{label}'", file=sys.stderr)
+        return 3
+
+    def in_place():
+        """The window still shows the target conversation, and the same thread when replying in one."""
+        return (open_conversation(win, attr) == target and attr(box, "AXDescription") == label
+                and (not thread or thread_input(win, target, thread, attr) is not None))
+
+    def broadcast_off():
+        """A channel thread reply must not also post to the channel; DM threads have no such box."""
+        if not thread or not a.channel_id:
+            return True
+        check = thread_broadcast(win, target, thread, attr)
+        return check is not None and attr(check, "AXValue") == 0
+
+    if not broadcast_off():
+        print(f"could not confirm 'Also send to {a.name}' is unticked in the thread; refusing to stage",
+              file=sys.stderr)
         return 3
 
     err, original = AXUIElementCopyAttributeValue(box, "AXValue", None)
     if err != 0 or not isinstance(original, str):
         print(f"could not read composer (AX error {err}); refusing to touch a possible draft", file=sys.stderr)
         return 3
-    key = f"{a.team}/{target}"
+    key = f"{a.team}/{target}/{thread}" if thread else f"{a.team}/{target}"
     if not original.strip():
         with left_drafts() as drafts:
             drafts.pop(key, None)
@@ -1004,7 +1113,7 @@ def deliver(a, pid, focus, target, html) -> int:
             print(f"Slack is in front (or the front app is unknown) and no {TYPING_PAUSE:.0f} s pause in typing "
                   "was seen, so the user may be editing the draft; leaving it untouched", file=sys.stderr)
             return 4
-        if open_conversation(win, attr) != target:
+        if not in_place():
             print("conversation changed while checking the draft; leaving it untouched", file=sys.stderr)
             return 3
         # Re-check typing and the text last, so nothing slow sits between them and the removal.
@@ -1033,6 +1142,11 @@ def deliver(a, pid, focus, target, html) -> int:
             return 3
 
     def restore() -> bool:
+        if thread and not in_place():
+            # Slack reuses the thread pane, so the box may now be another thread's; never write to it.
+            print(f"the thread changed, so the reply box was left untouched; the staged text may still be "
+                  f"in thread {thread}", file=sys.stderr)
+            return False
         AXUIElementSetAttributeValue(box, "AXValue", original)
         time.sleep(0.3)
         err, now = AXUIElementCopyAttributeValue(box, "AXValue", None)
@@ -1050,7 +1164,7 @@ def deliver(a, pid, focus, target, html) -> int:
         AXUIElementSetAttributeValue(box, "AXValue", composer_text(a.text))
     else:
         pasted = paste_rich(pid, box, html, a.text, attr, AXUIElementSetAttributeValue, AXUIElementPerformAction,
-                            focus, lambda: open_conversation(win, attr) == target and attr(box, "AXDescription") == label)
+                            focus, lambda: in_place() and broadcast_off())
         if pasted == "no-menu":
             print("Edit > Paste menu item not found", file=sys.stderr)
             return 3
@@ -1068,7 +1182,8 @@ def deliver(a, pid, focus, target, html) -> int:
             print("Slack's composer did not take focus; nothing pasted", file=sys.stderr)
             return 3
         if pasted == "moved":
-            print("conversation changed while waiting for a pause in typing; nothing pasted", file=sys.stderr)
+            print("conversation or thread changed, or 'Also send to channel' was ticked, while waiting for a "
+                  "pause in typing; nothing pasted", file=sys.stderr)
             return 3
         if pasted == "unreadable":
             print("could not re-read the composer after waiting; refusing to paste", file=sys.stderr)
@@ -1090,10 +1205,11 @@ def deliver(a, pid, focus, target, html) -> int:
         if not restore():
             return 7
         return 5
-    if open_conversation(win, attr) != target or attr(box, "AXDescription") != label:
+    if not in_place() or not broadcast_off():
         if not restore():
             return 7
-        print("conversation changed while staging; composer restored", file=sys.stderr)
+        print("conversation or thread changed, or 'Also send to channel' was ticked, while staging; "
+              "composer restored", file=sys.stderr)
         return 3
 
     if a.leave:
@@ -1116,10 +1232,11 @@ def deliver(a, pid, focus, target, html) -> int:
         return 0
 
     send = send_button_for(box, attr)
-    if send is None:
+    if send is None or not in_place() or not broadcast_off():
         if not restore():
             return 7
-        print("Send button disappeared after staging; composer restored", file=sys.stderr)
+        print("Send button, conversation or thread changed after staging, or 'Also send to channel' was "
+              "ticked; composer restored", file=sys.stderr)
         return 3
     auth_deadline = time.monotonic() + 15
     AXUIElementPerformAction(send, "AXPress")
