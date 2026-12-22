@@ -53,18 +53,23 @@ it.
 
 ## 2. Draw the decision
 
-Make the diagram first. Choose the form that best explains the decision:
+Make the diagram first. Choose the layout by what the reader needs to trace:
 
-- **Changing an existing architecture:** default to **Before** and **After**
-  side by side. Align matched parts and connect them left to right with dotted
-  correspondence lines, distinct from solid execution arrows. Leave a gap on
-  the right for removals and on the left for additions. Label moves or splits;
-  connect only genuine matches.
-- **A new feature with no before:** show the proposed architecture alone.
-  An empty Before column adds nothing.
-- **Another view explains it better:** use a sequence, component, deployment,
-  state or other suitable diagram. The comparison layout is a default, not a
-  restriction; use correspondence lines and gaps only where they make sense.
+- **What happens to one request, and which steps change?** Use a mapped flow.
+  Place Before and After side by side. Align the same jobs and link genuine
+  matches across columns with dotted lines, distinct from solid execution
+  arrows within each flow. Label moves and splits; leave a gap opposite an
+  addition or removal. Parallel checks that rejoin one result can stay in a flow.
+- **Who runs each part, and who can reach whom?** Use the
+  [architecture map template](templates/paired-architecture-maps.md) when a
+  flow would repeat components per route, imply a false order, or hide which
+  instances are separate or shared. For a comparison, stack one full-width map
+  per state with the same landmarks. If a mapped flow shows the same facts
+  clearly, keep the flow.
+
+With no deployed or accepted Before, draw only the proposed flow or map.
+Use a sequence, state, deployment or other view when it explains the decision
+more directly.
 
 Align vocabulary across matched parts and repeated jobs, especially Before and
 After. Use the same terms, verbs and sentence patterns for equivalent concepts
@@ -193,7 +198,13 @@ Render the diagram and inspect the complete image for clipped labels, ambiguous
 arrows and readable text. Read the ADR in its normal viewer, checking image
 links and the one-to-one match between diagram numbers and prose. Check
 the depicted architecture against the evidence and the decision's status.
-Compare matched labels for vocabulary drift. Reread each bullet for
+Compare matched labels for vocabulary drift. On paired maps, follow a
+decision-relevant route from the same actor in both panels to its destination
+or labeled stopping point. For an added or removed actor, check its presence
+only in the applicable state. Can the reader see who owns the route and which
+instances serve it without zooming?
+
+Reread each bullet for
 sentences that repeat the Status line, refute a straw man by denying a role or
 risk no reader would assume, or call a part unsettled that step 1 research would
 settle; cut or fix them.
