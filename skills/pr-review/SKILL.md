@@ -30,23 +30,36 @@ renames and deletions too.
 
 ## 2. Teach the architecture before the code
 
-Start from the [worked page template](templates/review.html). Replace its
-illustrative content. Lead with the outcome in one sentence, then the
-architecture diagrams and their numbered explanations, the language primer,
-and finally one chapter per PR in dependency order.
+Use the [worked page template](templates/review.html) for navigation and
+chapter layout, not as the default artwork. Lead with the outcome, then teach
+the architecture, show where its parts live in code, introduce the language,
+and walk through one chapter per PR in dependency order.
 
-- **Load `adr` for its diagram process.** Read the closest committed ADR and its
-  diagram if there is one. Reuse its drawing and numbers where they match the
-  reviewed code; redraw what differs. Embed the visuals in the offline guide.
-  Borrow the diagram process, not the ADR's decision record or approval status.
+- **Find the original drawing and what produced it.** Load `adr`. Follow the
+  reviewed PRs and their ADRs to the actual diagrams, editable sources,
+  generator scripts, local imports and data. A prior guide or handoff named
+  by the reader may hold the generator even when the repo has only the SVG.
+  Check the drawing against the pinned revisions. If it fits, embed the
+  actual artwork with its labels, routes, legend and numbers intact. A
+  matching exported image is still the first choice if its source is missing.
+- **Treat generators as editable templates.** To reproduce or extend a map,
+  copy its script, inputs and helpers into a private working directory.
+  Check what it reads, writes or sends before running it. Run the copy as
+  supplied when possible; compare the render with the original. If the guide
+  needs different inputs, another lane, or code links, change the inputs
+  first, then edit or extend the copied script as needed. Keep the original
+  intact. For a different architecture, look for a suitable drawing kit in
+  project examples or the reader's optional `~/.local/share/adr-diagrams/`
+  before using a generic template. Borrow its drawing conventions, not
+  another project's facts, names, private links or deployment status.
 - **Draw the comparison.** Show **Before** at the first PR's comparison base
   and **After** at the final reviewed head. These are code revisions, not
   deployment claims. Trace the same input to its result in both pictures.
-  For a change to who owns a part, how many copies exist, or who can reach
-  it, start from `adr`'s paired-architecture-maps template and its SVG, not
-  the page template's inbox flow. Stack two full-width maps with the same landmarks;
-  draw each instance once under its owner, with routes to the parts it uses.
-  For a change to the steps of one journey, use side-by-side mapped flows.
+  If the original is stale, adapt only the parts that differ and identify
+  the result as a view of the reviewed code. When drawing from scratch, use
+  `adr`'s paired-architecture-maps template for ownership, instance counts
+  or reachability (each instance once, under its owner); use side-by-side
+  mapped flows for the steps of one journey.
   Show additions, removals and changed jobs in the drawing itself.
   A table or a description of Before beside an After-only picture is not a
   comparison. If the feature genuinely has
@@ -55,14 +68,17 @@ and finally one chapter per PR in dependency order.
   draw what the consumer reads or does. Link tests as evidence, not runtime calls.
 - **Explain the elements.** Label each element with its job. Put a linked
   number on each part or interaction the reader needs explained; keep quiet
-  context labeled in place. Matched jobs share a number across states. Below
-  the diagrams give each number one matching heading: **what this part does**,
-  what changed or stayed the same, and why that matters. Link the explanation
-  to the exact PR chunk(s) that implement it; carry the same number back from
-  the diff. Ground each link in the PR, file, symbol and lines, here or in a
-  keyed code map. Add revision-pinned source links when available, citing
-  removed code at its own revision. State real limits
-  where they apply.
+  context labeled in place. Matched jobs share a number across states. Give
+  each number one matching heading: **what this part does**, what changed or
+  stayed the same, and why it matters.
+- **Annotate the same After view.** Use its existing code map if accurate;
+  otherwise add callouts to a second rendering of the same layout. Keep the
+  landmarks, numbers and routes recognizable. Each callout names the PR,
+  file, symbol and lines and leads to the corresponding chunk in the local
+  guide; link back from the chunk. Keep revision-pinned source links as a
+  second destination. If adding labels would crowd a small drawing, put
+  the callouts in a keyed list beside it. For removed code, key the callout
+  to Before and the revision where the code exists.
 - **Reading the diffs.** Explain `+`, `-`, context and `@@` once. Make a
   compact **You see | It means here** table from syntax in these changes,
   not a general language tutorial. End with a sentence connecting those
@@ -127,7 +143,9 @@ a commit table. Move revision inventories and coverage notes to the chapters
 or an appendix; keep a missing-state label on the affected drawing.
 Inspect every diagram at desktop and
 narrow reading widths: labels and arrows stay legible and matches do not
-look like calls. Trace one route in both states where both exist, then follow
+look like calls. Compare reused or adapted artwork with the source drawing:
+unrelated components, stale links and accidental changes to the route do not
+belong in the guide. Trace one route in both states where both exist, then follow
 a callout to its explanation, diff and test (or explicit test gap). For a stack,
 check at least one transition between chapters against the final overview.
 
