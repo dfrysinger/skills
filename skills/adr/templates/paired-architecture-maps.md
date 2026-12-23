@@ -23,16 +23,12 @@ between panels means a difference in the architecture.
    interaction its heading explains. If the baseline needs extra notes,
    label them in words rather than starting a second set of decision numbers.
 
-## Example: two clients send exports to a worker
+## Example: two queues send exports to a worker
 
-![Only the desktop queue can send exports to the worker today. In the proposal both clients submit to one running queue, which sends work for either client.](paired-architecture-maps.svg)
+![Only the desktop queue can reach the export worker today. In the proposal the terminal queue can send exports too. The two queues remain separate.](paired-architecture-maps.svg)
 
-### 1. Both clients submit to one queue on their computer
+### 1. Both queues use the same sender
 
-- **Keep pending jobs in one service.** Jobs wait in the same queue regardless
-  of which client started them.
-
-### 2. Either client can send work to the export worker
-
-- **Send jobs from the shared queue.** It owns the route that previously
-  belonged only to the desktop queue.
+- **Send exports from either client.** Each queue runs the sender in its own
+  process and keeps its own pending jobs. The second arrow adds a route, not
+  another worker.
