@@ -60,12 +60,19 @@ Make the diagram first. Choose the layout by what the reader needs to trace:
   matches across columns with dotted lines, distinct from solid execution
   arrows within each flow. Label moves and splits; leave a gap opposite an
   addition or removal. Parallel checks that rejoin one result can stay in a flow.
+- **Which stage starts making the decision?** Use rollout columns when the
+  intermediate state matters. Align jobs across stages and mark what only
+  observes, what decides, and what disappears.
+- **Which path produces the result?** Use a branching flow when the condition,
+  fallback or join is the decision. Label each route and trace it to a result
+  or stopping point. A check that only observes has no vote in the result.
 - **Who runs each part, and who can reach whom?** Use the
   [architecture map template](templates/paired-architecture-maps.md) when a
   flow would repeat components per route, imply a false order, or hide which
-  instances are separate or shared. For a comparison, stack one full-width map
-  per state with the same landmarks. If a mapped flow shows the same facts
-  clearly, keep the flow.
+  instances are separate or shared. Put all participants in the same map:
+  columns are places or owners, not states. When comparing deployed with
+  proposed behavior, stack a full-width map of each state with the same
+  landmarks. If a mapped flow shows the same facts clearly, keep the flow.
 
 With no deployed or accepted Before, draw only the proposed flow or map.
 Use a sequence, state, deployment or other view when it explains the decision
@@ -82,9 +89,15 @@ unnumbered context. Number the decision-relevant steps, components or
 interactions consecutively in reading order; those numbers become the prose
 headings. Show loops or failure branches when they change the decision's meaning.
 
-Reuse the repository's diagram format. Prefer SVG for editable, portable vector
-diagrams when no format is established. Keep labels readable at normal document
-width rather than shrinking a crowded flow to fit.
+Start with the closest accurate drawing and its generator. Reuse the art as
+it stands if it answers the question; otherwise run the generator in a working
+copy and adapt it. Keep the repository's diagram format. When no suitable
+starting point exists, use the [illustrated pattern guide and editable
+generators](templates/diagram-patterns.md). Borrow the visual style, not the
+example's architecture. When placing or rerouting cards, use the
+[connector rules](templates/diagram-patterns.md#route-the-lines-after-placing-the-cards)
+even with an existing generator: align the direct path first and make the
+incoming direction visible at every fork.
 
 **Complete when:** the diagram alone makes the decision visible and shows who
 does what. A comparison exposes its additions, removals and matches; a new
