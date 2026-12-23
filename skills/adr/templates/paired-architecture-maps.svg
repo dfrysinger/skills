@@ -1,56 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="596" viewBox="0 0 720 596" role="img" aria-labelledby="title desc">
-  <title id="title">Two export clients: separate queues or one shared queue?</title>
-  <desc id="desc">Illustrative example. Today each client has its own queue. Only the desktop queue sends jobs to the worker. In the proposal both clients submit to one running queue on their computer. It sends exports from either client to the same worker.</desc>
+<svg aria-labelledby="title desc" font-family="Helvetica, Arial, sans-serif" xmlns="http://www.w3.org/2000/svg" width="780" height="620" viewBox="0 0 780 620" role="img">
+  <title id="title">Let either queue send exports</title>
+  <desc id="desc">Illustrative example. Desktop and terminal run separate queues on one computer. In the proposal each uses the same sender code to reach the worker; they still do not share a running queue.</desc>
   <defs>
-    <style>
-      text { font-family: Helvetica, Arial, sans-serif; font-size: 16px; fill: #182636 }
-      .title { font-size: 20px; font-weight: 700 }
-      .zone { fill: #f3f6f9; stroke: #8c9dad; stroke-dasharray: 4 3 }
-      .place { font-size: 14px; font-weight: 700 }
-      .card { fill: white; stroke: #53677a }
-      .new { fill: #e4f2ee; stroke: #176957; stroke-width: 2 }
-      .note { font-size: 14px }
-      .badge { fill: #176957 }
-      .number { fill: white; font-weight: 700; text-anchor: middle; font-size: 14px }
-      .flow { fill: none; stroke: #334155; stroke-width: 2 }
-      .tip { fill: #334155 }
-      .label { text-anchor: middle }
-    </style>
+    <marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#302942" />
+    </marker>
   </defs>
-  <rect width="720" height="596" fill="white"/>
-  <g transform="translate(0 6)">
-    <text class="title" x="16" y="24">Today: only the desktop client can send an export to the worker</text>
-    <rect class="zone" x="16" y="40" width="420" height="231" rx="8"/>
-    <rect class="zone" x="512" y="40" width="192" height="231" rx="8"/>
-    <text class="place" x="29" y="62">My computer</text><text class="place" x="525" y="62">Worker machine</text>
-    <rect class="card" x="40" y="78" width="155" height="38" rx="6"/><text class="label" x="117" y="103">Desktop client</text>
-    <rect class="card" x="250" y="78" width="155" height="38" rx="6"/><text class="label" x="327" y="103">Terminal client</text>
-    <path class="flow" d="M117 116V151"/><path class="flow" d="M327 116V151"/>
-    <path class="tip" d="M112 144h10l-5 8z M322 144h10l-5 8z"/>
-    <rect class="card" x="40" y="153" width="155" height="52" rx="6"/><text class="label" x="117" y="176">Queue</text><text class="note label" x="117" y="195">desktop's copy</text>
-    <rect class="card" x="250" y="153" width="155" height="52" rx="6"/><text class="label" x="327" y="176">Queue</text><text class="note label" x="327" y="195">terminal's copy</text>
-    <text class="note label" x="327" y="226">Local exports only</text>
-    <rect class="card" x="539" y="153" width="139" height="52" rx="6"/><text class="label" x="608" y="185">Export worker</text>
-    <path class="flow" d="M117 205V241Q117 249 125 249H600Q608 249 608 241V207"/>
-    <path class="tip" d="M603 215h10l-5-9z"/>
-    <text class="note" x="145" y="242">send export</text>
+  <rect width="780" height="620" fill="white" />
+  <g>
+    <rect x="24" y="57" width="732" height="32" rx="8" fill="#e8f2eb" />
+    <rect x="24" y="63" width="3" height="20" rx="1.5" fill="#564768" />
+    <rect x="24" y="101" width="354" height="193" rx="10" fill="#f8f7fa" stroke="#c6bfd0" stroke-dasharray="5 4" />
+    <rect x="520" y="101" width="236" height="193" rx="10" fill="#f8f7fa" stroke="#c6bfd0" stroke-dasharray="5 4" />
+    <rect x="24" y="315" width="732" height="32" rx="8" fill="#f1eafb" />
+    <rect x="24" y="321" width="3" height="20" rx="1.5" fill="#6d38b1" />
+    <rect x="24" y="359" width="354" height="193" rx="10" fill="#f8f7fa" stroke="#c6bfd0" stroke-dasharray="5 4" />
+    <rect x="520" y="359" width="236" height="193" rx="10" fill="#f8f7fa" stroke="#c6bfd0" stroke-dasharray="5 4" />
+    <path d="M24 578h732" stroke="#dfdbe4" />
   </g>
-  <g transform="translate(0 300)">
-    <text class="title" x="16" y="24">Proposed: either client can send an export through one queue</text>
-    <rect class="zone" x="16" y="40" width="420" height="231" rx="8"/>
-    <rect class="zone" x="512" y="40" width="192" height="231" rx="8"/>
-    <text class="place" x="29" y="62">My computer</text><text class="place" x="525" y="62">Worker machine</text>
-    <rect class="card" x="40" y="78" width="155" height="38" rx="6"/><text class="label" x="117" y="103">Desktop client</text>
-    <rect class="card" x="250" y="78" width="155" height="38" rx="6"/><text class="label" x="327" y="103">Terminal client</text>
-    <path class="flow" d="M117 116V151"/><path class="flow" d="M327 116V151"/>
-    <path class="tip" d="M112 144h10l-5 8z M322 144h10l-5 8z"/>
-    <rect class="new" x="40" y="153" width="365" height="52" rx="6"/>
-    <circle class="badge" cx="63" cy="179" r="13"/><text class="number" x="63" y="184">1</text>
-    <text class="label" x="228" y="176">Shared queue</text><text class="note label" x="228" y="195">one running service for both clients</text>
-    <rect class="card" x="539" y="153" width="139" height="52" rx="6"/><text class="label" x="608" y="185">Export worker</text>
-    <path class="flow" d="M405 179H537"/>
-    <path class="tip" d="M530 174v10l8-5z"/>
-    <circle class="badge" cx="472" cy="179" r="13"/><text class="number" x="472" y="184">2</text>
-    <text class="note label" x="472" y="155">send export</text>
+  <g>
+    <path d="M354,171 L540,171" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" />
+    <path d="M354,429 L540,429" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" />
+    <path d="M354,507 L624,507 Q638,507 638,493 L638,463" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" />
+  </g>
+  <g>
+    <rect x="42" y="141" width="312" height="60" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="42" y="219" width="312" height="60" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="540" y="137.0" width="196" height="68" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="42" y="399" width="312" height="60" rx="10" fill="white" stroke="#6d38b1" stroke-width="1.6" />
+    <rect x="242" y="390" width="103" height="18" rx="9" fill="#f1eafb" stroke="#6d38b1" />
+    <rect x="42" y="477" width="312" height="60" rx="10" fill="white" stroke="#6d38b1" stroke-width="1.6" />
+    <rect x="242" y="468" width="103" height="18" rx="9" fill="#f1eafb" stroke="#6d38b1" />
+    <circle cx="65" cy="507.0" r="12" fill="#6d38b1" />
+    <rect x="540" y="395.0" width="196" height="68" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+  </g>
+  <g>
+    <text x="24" y="35" font-size="23" fill="#302942" text-anchor="start" font-weight="bold">Let either queue send exports</text>
+    <text x="36" y="78" font-size="14" fill="#28583a" text-anchor="start" font-weight="bold">TODAY: Only the desktop queue can reach the worker</text>
+    <text x="36" y="123" font-size="14" fill="#5d556d" text-anchor="start" font-weight="bold">MY COMPUTER</text>
+    <text x="532" y="123" font-size="14" fill="#5d556d" text-anchor="start" font-weight="bold">WORKER MACHINE</text>
+    <text x="56" y="169.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Desktop queue</text>
+    <text x="56" y="189.0" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">Sends exports to worker</text>
+    <text x="56" y="247.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Terminal queue</text>
+    <text x="56" y="267.0" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">Local exports only</text>
+    <text x="554" y="177.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Export worker</text>
+    <text x="414" y="162.0" font-size="13" fill="#302942" text-anchor="middle" font-weight="normal" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke">Send export</text>
+    <text x="36" y="336" font-size="14" fill="#5e289c" text-anchor="start" font-weight="bold">PROPOSED: Both queues can reach the worker</text>
+    <text x="36" y="381" font-size="14" fill="#5d556d" text-anchor="start" font-weight="bold">MY COMPUTER</text>
+    <text x="532" y="381" font-size="14" fill="#5d556d" text-anchor="start" font-weight="bold">WORKER MACHINE</text>
+    <text x="293.5" y="403" font-size="12" fill="#5e289c" text-anchor="middle" font-weight="bold">SAME CODE</text>
+    <text x="56" y="427.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Desktop queue</text>
+    <text x="56" y="447.0" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">Uses sender library</text>
+    <text x="293.5" y="481" font-size="12" fill="#5e289c" text-anchor="middle" font-weight="bold">SAME CODE</text>
+    <text x="65" y="512.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">1</text>
+    <text x="86" y="505.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Terminal queue</text>
+    <text x="86" y="525.0" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">Uses sender library</text>
+    <text x="554" y="435.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Export worker</text>
+    <text x="414" y="420.0" font-size="13" fill="#302942" text-anchor="middle" font-weight="normal" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke">Send export</text>
+    <text x="416" y="498.0" font-size="13" fill="#302942" text-anchor="middle" font-weight="normal" stroke="white" stroke-width="5" stroke-linejoin="round" paint-order="stroke">Send export</text>
+    <text x="24" y="603" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">1  Both queues use one sender implementation, not one running service.</text>
   </g>
 </svg>

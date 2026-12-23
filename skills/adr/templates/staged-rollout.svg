@@ -1,0 +1,60 @@
+<svg aria-labelledby="title desc" font-family="Helvetica, Arial, sans-serif" xmlns="http://www.w3.org/2000/svg" width="780" height="424" viewBox="0 0 780 424" role="img">
+  <title id="title">Change which size check decides</title>
+  <desc id="desc">Illustrative example. The current check controls printing at launch. The new check first records a result only. Later it replaces the current check.</desc>
+  <defs>
+    <marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#302942" />
+    </marker>
+  </defs>
+  <rect width="780" height="424" fill="white" />
+  <g>
+    <rect x="24.0" y="60" width="222.66666666666666" height="32" rx="8" fill="#e8f2eb" />
+    <rect x="24.0" y="66" width="3" height="20" rx="1.5" fill="#564768" />
+    <rect x="278.66666666666663" y="60" width="222.66666666666666" height="32" rx="8" fill="#fff2d9" />
+    <rect x="278.66666666666663" y="66" width="3" height="20" rx="1.5" fill="#986322" />
+    <rect x="533.3333333333333" y="60" width="222.66666666666666" height="32" rx="8" fill="#f1eafb" />
+    <rect x="533.3333333333333" y="66" width="3" height="20" rx="1.5" fill="#6d38b1" />
+    <path d="M24 382h732" stroke="#dfdbe4" />
+  </g>
+  <g>
+    <path d="M135.333,182 L135.333,312" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" />
+    <path d="M644.667,182 L644.667,216" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" />
+    <path d="M390,182 L390,216" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" />
+    <path d="M501.333,151 L509.333,151 Q517.333,151 517.333,159 L517.333,335 Q517.333,343 509.333,343 L501.333,343" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" />
+  </g>
+  <g>
+    <rect x="24.0" y="120" width="222.66666666666666" height="62" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="24.0" y="312" width="222.66666666666666" height="62" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="278.66666666666663" y="120" width="222.66666666666666" height="62" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="278.66666666666663" y="216" width="222.66666666666666" height="62" rx="10" fill="white" stroke="#986322" stroke-width="1.6" />
+    <rect x="405.33333333333326" y="207" width="87" height="18" rx="9" fill="#fff2d9" stroke="#986322" />
+    <circle cx="301.66666666666663" cy="247.0" r="12" fill="#6d38b1" />
+    <rect x="278.66666666666663" y="312" width="222.66666666666666" height="62" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="533.3333333333333" y="120" width="222.66666666666666" height="62" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="533.3333333333333" y="216" width="222.66666666666666" height="62" rx="10" fill="white" stroke="#6d38b1" stroke-width="1.6" />
+    <rect x="664.9999999999999" y="207" width="82" height="18" rx="9" fill="#f1eafb" stroke="#6d38b1" />
+    <circle cx="556.3333333333333" cy="247.0" r="12" fill="#6d38b1" />
+  </g>
+  <g>
+    <text x="24" y="35" font-size="23" fill="#302942" text-anchor="start" font-weight="bold">Change which size check decides</text>
+    <text x="36.0" y="81" font-size="14" fill="#28583a" text-anchor="start" font-weight="bold">TODAY</text>
+    <text x="38.0" y="157.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Read print job</text>
+    <text x="38.0" y="341.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Current size check</text>
+    <text x="38.0" y="361.0" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">Allow or stop print</text>
+    <text x="290.66666666666663" y="81" font-size="14" fill="#754708" text-anchor="start" font-weight="bold">PROPOSED: AT LAUNCH</text>
+    <text x="292.66666666666663" y="157.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Read print job</text>
+    <text x="448.83333333333326" y="220" font-size="12" fill="#754708" text-anchor="middle" font-weight="bold">OBSERVE</text>
+    <text x="301.66666666666663" y="252.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">1</text>
+    <text x="322.66666666666663" y="245.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">New size check</text>
+    <text x="322.66666666666663" y="265.0" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">Log result only</text>
+    <text x="292.66666666666663" y="341.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Current size check</text>
+    <text x="292.66666666666663" y="361.0" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">Allow or stop print</text>
+    <text x="545.3333333333333" y="81" font-size="14" fill="#5e289c" text-anchor="start" font-weight="bold">PROPOSED: LATER</text>
+    <text x="547.3333333333333" y="157.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Read print job</text>
+    <text x="705.9999999999999" y="220" font-size="12" fill="#5e289c" text-anchor="middle" font-weight="bold">DECIDES</text>
+    <text x="556.3333333333333" y="252.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">2</text>
+    <text x="577.3333333333333" y="245.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">New size check</text>
+    <text x="577.3333333333333" y="265.0" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">Allow or stop print</text>
+    <text x="24" y="407" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">Read down within a stage. Only a deciding check can stop the print.</text>
+  </g>
+</svg>

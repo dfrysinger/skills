@@ -1,0 +1,55 @@
+<svg aria-labelledby="title desc" font-family="Helvetica, Arial, sans-serif" xmlns="http://www.w3.org/2000/svg" width="780" height="575" viewBox="0 0 780 575" role="img">
+  <title id="title">Who holds pending jobs?</title>
+  <desc id="desc">Illustrative alternatives. Identical queue code can run once per editor, or both editors can use one running queue. Each editor gets a job number back over its own connection.</desc>
+  <defs>
+    <marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#302942" />
+    </marker>
+  </defs>
+  <rect width="780" height="575" fill="white" />
+  <g>
+    <rect x="24" y="57" width="732" height="32" rx="8" fill="#e8f2eb" />
+    <rect x="24" y="63" width="3" height="20" rx="1.5" fill="#564768" />
+    <rect x="24" y="99" width="732" height="179" rx="10" fill="#f8f7fa" stroke="#c6bfd0" stroke-dasharray="5 4" />
+    <rect x="24" y="295" width="732" height="32" rx="8" fill="#f1eafb" />
+    <rect x="24" y="301" width="3" height="20" rx="1.5" fill="#6d38b1" />
+    <rect x="24" y="337" width="732" height="179" rx="10" fill="#f8f7fa" stroke="#c6bfd0" stroke-dasharray="5 4" />
+    <path d="M24 533h732" stroke="#dfdbe4" />
+  </g>
+  <g>
+    <path d="M213,177 L213,221" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" marker-start="url(#tip)" />
+    <path d="M567,177 L567,221" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" marker-start="url(#tip)" />
+    <path d="M213,415 L213,459" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" marker-start="url(#tip)" />
+    <path d="M567,415 L567,459" fill="none" stroke="#302942" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tip)" marker-start="url(#tip)" />
+  </g>
+  <g>
+    <rect x="48" y="135" width="330" height="42" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="402" y="135" width="330" height="42" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="48" y="221" width="330" height="44" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="402" y="221" width="330" height="44" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="48" y="373" width="330" height="42" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="402" y="373" width="330" height="42" rx="10" fill="white" stroke="#564768" stroke-width="1.6" />
+    <rect x="48" y="459" width="684" height="44" rx="10" fill="white" stroke="#6d38b1" stroke-width="1.6" />
+    <circle cx="71" cy="481.0" r="12" fill="#6d38b1" />
+  </g>
+  <g>
+    <text x="24" y="35" font-size="23" fill="#302942" text-anchor="start" font-weight="bold">Who holds pending jobs?</text>
+    <text x="36" y="78" font-size="14" fill="#28583a" text-anchor="start" font-weight="bold">TODAY: Separate queues</text>
+    <text x="36" y="121" font-size="14" fill="#5d556d" text-anchor="start" font-weight="bold">WORKSTATION</text>
+    <text x="62" y="162.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Text editor</text>
+    <text x="416" y="162.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Page editor</text>
+    <text x="62" y="249.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Private queue</text>
+    <text x="225.0" y="205" font-size="13" fill="#302942" text-anchor="start" font-weight="normal">Send job / return number</text>
+    <text x="416" y="249.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Private queue</text>
+    <text x="579.0" y="205" font-size="13" fill="#302942" text-anchor="start" font-weight="normal">Send job / return number</text>
+    <text x="36" y="316" font-size="14" fill="#5e289c" text-anchor="start" font-weight="bold">PROPOSED: One queue</text>
+    <text x="36" y="359" font-size="14" fill="#5d556d" text-anchor="start" font-weight="bold">WORKSTATION</text>
+    <text x="62" y="400.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Text editor</text>
+    <text x="416" y="400.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">Page editor</text>
+    <text x="71" y="486.0" font-size="14" fill="white" text-anchor="middle" font-weight="bold">1</text>
+    <text x="92" y="487.0" font-size="17" fill="#302942" text-anchor="start" font-weight="bold">One queue service</text>
+    <text x="225.0" y="443" font-size="13" fill="#302942" text-anchor="start" font-weight="normal">Send job / return number</text>
+    <text x="579.0" y="443" font-size="13" fill="#302942" text-anchor="start" font-weight="normal">Send job / return number</text>
+    <text x="24" y="558" font-size="14" fill="#5d556d" text-anchor="start" font-weight="normal">1  Both editors submit to one service. Pending jobs now live together.</text>
+  </g>
+</svg>
