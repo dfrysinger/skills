@@ -30,12 +30,14 @@ renames and deletions too.
 
 ## 2. Teach the architecture before the code
 
-Use the [worked page template](templates/review.html) for navigation and
-chapter layout, not as the default artwork. Lead with the outcome, then teach
-the architecture, show where its parts live in code, introduce the language,
-and walk through one chapter per PR in dependency order.
+Load `adr` for the opening architecture overview and its annotated code map.
+Use its diagram workflow, not its decision-record format: the deliverable is
+still a PR reading guide. The [worked page template](templates/review.html)
+owns the reading order: outcome, architecture, code map, language primer,
+then one chapter per PR in dependency order. Its sample flow is not the
+default artwork.
 
-- **Find the original drawing and what produced it.** Load `adr`. Follow the
+- **Find the original drawing and what produced it.** Follow the
   reviewed PRs and their ADRs to the actual diagrams, editable sources,
   generator scripts, local imports and data. A prior guide or handoff named
   by the reader may hold the generator even when the repo has only the SVG.
@@ -44,22 +46,27 @@ and walk through one chapter per PR in dependency order.
   matching exported image is still the first choice if its source is missing.
 - **Treat generators as editable templates.** To reproduce or extend a map,
   copy its script, inputs and helpers into a private working directory.
-  Check what it reads, writes or sends before running it. Run the copy as
-  supplied when possible; compare the render with the original. If the guide
-  needs different inputs, another lane, or code links, change the inputs
+  Check the generator, its imports and inputs before running it. Treat
+  PR-controlled code as untrusted: run it only in an isolated environment
+  with no network, credentials or host mounts beyond read-only inputs and a
+  disposable output directory. A private folder alone is not isolation. If
+  isolation is unavailable, use an accurate static export or redraw with the
+  installed `adr` kit outside the checkout using plain labels and routes.
+  When a generator can run safely, reproduce the original before editing it.
+  If the guide needs different inputs, another lane, or code links, change the inputs
   first, then edit or extend the copied script as needed. Keep the original
-  intact. For a different architecture, look for a suitable drawing kit in
-  project examples or the reader's optional `~/.local/share/adr-diagrams/`
-  before using a generic template. Borrow its drawing conventions, not
-  another project's facts, names, private links or deployment status.
+  intact. If no drawing fits, use `adr`'s [illustrated pattern guide and
+  editable generators](../adr/templates/diagram-patterns.md), or a suitable
+  kit from the project or the reader's optional `~/.local/share/adr-diagrams/`.
+  Let the reader's question select the layout. Follow `adr`'s connector and
+  legibility rules when adapting a drawing, including the code-map overlay.
+  Borrow conventions, not another project's facts or private links.
 - **Draw the comparison.** Show **Before** at the first PR's comparison base
   and **After** at the final reviewed head. These are code revisions, not
   deployment claims. Trace the same input to its result in both pictures.
   If the original is stale, adapt only the parts that differ and identify
-  the result as a view of the reviewed code. When drawing from scratch, use
-  `adr`'s paired-architecture-maps template for ownership, instance counts
-  or reachability (each instance once, under its owner); use side-by-side
-  mapped flows for the steps of one journey.
+  the result as a view of the reviewed code. Label any intermediate state
+  with the revision or flag condition that supports it.
   Show additions, removals and changed jobs in the drawing itself.
   A table or a description of Before beside an After-only picture is not a
   comparison. If the feature genuinely has
