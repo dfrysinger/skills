@@ -81,6 +81,7 @@ For cross-computer messaging setup, see the
 | Design a systemic or high-risk change | [`design-doc`](./skills/design-doc/SKILL.md) |
 | Challenge whether a design's premises still justify its scope | [`constraint-challenge`](./skills/constraint-challenge/SKILL.md) |
 | Build, fix, and ship a change | [`development-loop`](./skills/development-loop/SKILL.md) |
+| Read a PR's real diff with a code map and language notes | [`pr-review`](./skills/pr-review/SKILL.md) |
 | Review a change with two independent model families | [`dual-review`](./skills/dual-review/SKILL.md) |
 | Prove a user-visible change works in the real product | [`visual-proof`](./skills/visual-proof/SKILL.md) |
 | Add a video walkthrough of new UX to a pull request | [`walkthrough-video`](./skills/walkthrough-video/SKILL.md) |
@@ -258,6 +259,7 @@ ownership, progress reminders, and a verifiable stopping condition.
 
 ### Review and independent judgment
 
+- **[`pr-review`](./skills/pr-review/SKILL.md):** Teach a human reviewer one PR or a stack with a local, annotated diff guide.
 - **[`constraint-challenge`](./skills/constraint-challenge/SKILL.md):** Independently challenge the load-bearing product, architecture, and security premises of systemic or critical work before design review and as implementation evolves.
 - **[`dual-review`](./skills/dual-review/SKILL.md):** Run independent reviews with current Claude and GPT model families, verify disputed findings, and block only on material defects introduced by the change.
 - **[`rubber-duck`](./skills/rubber-duck/SKILL.md):** Ask a different model family for one bounded, read-only second opinion. Copilot CLI uses its built-in rubber-duck agent, so this plugin copy is exposed only on hosts that need it.

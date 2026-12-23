@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keep the last three messages | Review guide</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; color: #24292f; font: 16px/1.55 system-ui, sans-serif }
+nav { position: fixed; inset: 0 auto 0 0; width: 15rem; overflow: auto; padding: 1.4rem; background: #f6f8fa; border-right: 1px solid #d0d7de }
+nav a { display: block; margin-top: .65rem }
+main { margin-left: 15rem; padding: 1rem clamp(1rem, 4vw, 3rem) 4rem; max-width: 76rem }
+section + section { border-top: 3px solid #d0d7de; margin-top: 3rem }
+h1, h2, h3 { line-height: 1.25; margin-top: 1.6em }
+a { color: #0756a3; overflow-wrap: anywhere }
+table { border-collapse: collapse; margin: 1rem 0; width: 100%; overflow-wrap: anywhere }
+th, td { padding: .4rem .65rem; border: 1px solid #d0d7de; text-align: left; vertical-align: top }
+th, pre, code { background: #f6f8fa }
+code { font: .9em ui-monospace, monospace }
+:not(pre) > code { overflow-wrap: anywhere }
+pre { overflow-x: auto; padding: .8rem; border: 1px solid #d0d7de; border-radius: .4rem; line-height: 1.5 }
+pre code { font-size: .88rem }
+.add { background: #dafbe1; color: #0c5223 }
+.del { background: #ffebe9; color: #78251e }
+.hunk { color: #663596 }
+.comparison { --gutter: 2rem; display: grid; grid-auto-flow: row dense; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem var(--gutter); margin: 1.25rem 0 }
+.flow { display: contents; margin: 0 }
+.flow > * { grid-column: 2 }
+.before > * { grid-column: 1 }
+.flow figcaption { align-self: end; font-weight: 700 }
+.node { position: relative; display: grid; align-content: center; padding: .65rem .85rem; background: #f6f8fa; border: 1px solid #8797a6; border-radius: .4rem }
+.node + .node::before { content: "\2193"; position: absolute; bottom: 100%; left: 50%; line-height: 1.6rem; color: #485766 }
+.before .matched::after { content: ""; position: absolute; top: 50%; left: calc(100% + 1px); width: var(--gutter); border-top: 2px dotted #8797a6 }
+.changed { border-left: .3rem solid #0756a3; background: #eef6ff }
+.node small { display: block; color: #39434c }
+.note { border-left: .25rem solid #aeb8c2; padding-left: .7rem }
+@media (max-width: 52rem) { nav { position: static; width: auto; border: 0 } main { margin: 0 } }
+@media (max-width: 36rem) { .comparison { grid-template-columns: 1fr } .flow { display: grid; gap: 1.6rem } .flow > * { grid-column: 1 } .before .matched::after { display: none } }
+@media print { nav { display: none } main { margin: 0; padding: 0 } pre { white-space: pre-wrap; overflow-wrap: anywhere } }
+</style>
+</head>
+<body>
+<nav aria-label="Review guide">
+  <strong>Review guide</strong>
+  <a href="#architecture">Architecture and code map</a>
+  <a href="#primer">Reading Python diffs</a>
+  <a href="#pr1">PR 1: Keep recent messages</a>
+</nav>
+<main>
+<h1>Keep the last three messages</h1>
+<p>In this example, the inbox keeps every message but shows only the three newest.</p>
+<section id="architecture">
+<h2>Architecture: what the reader sees</h2>
+<!-- Load the adr skill for this overview and its code map. Reuse accurate
+     project artwork first; otherwise choose the layout and generator from
+     adr's illustrated pattern guide. This flow demonstrates navigation,
+     not a required diagram style. Label states by the reviewed revisions
+     and link the numbered explanations to the diff. -->
+<p>Follow the arrows down each path. The numbers match the same jobs across
+both views; dotted lines connect those jobs when the views are side by side.</p>
+<div class="comparison">
+  <figure class="flow before">
+    <figcaption>Before &middot; PR base</figcaption>
+    <a class="node matched" href="#step1">1. Messages arrive<small>A, B, C, D &middot; oldest first</small></a>
+    <a class="node matched" href="#step2">2. Select messages<small>Return the entire list</small></a>
+    <a class="node matched" href="#step3">3. Read the inbox<small>A, B, C, D</small></a>
+  </figure>
+  <figure class="flow">
+    <figcaption>After &middot; PR head</figcaption>
+    <a class="node" href="#step1">1. Messages arrive<small>A, B, C, D &middot; oldest first</small></a>
+    <a class="node changed" href="#step2">2. Select messages<small>Return the three newest</small></a>
+    <a class="node" href="#step3">3. Read the inbox<small>B, C, D</small></a>
+  </figure>
+</div>
+<h3 id="step1">1. Messages arrive</h3>
+<p><strong>Start with the same inbox.</strong> The input to
+<a href="#pr1-select">PR 1, inbox.py: display, line 1</a> is still an ordered list.
+Nothing in this change sorts it.</p>
+<h3 id="step2">2. Select messages</h3>
+<p><strong>Limit the preview, not the inbox.</strong> Previously every message
+passed through. Now <a href="#pr1-select">PR 1, inbox.py: display, line 2</a>
+takes the end of the list without removing anything from the input.</p>
+<h3 id="step3">3. Read the inbox</h3>
+<p><strong>Read B, C and D in their original order.</strong> A falls outside the
+preview. The <a href="#pr1-select">return value in PR 1, inbox.py: display, line 2</a>
+determines what is available to show; <a href="#pr1-test">the four-message test</a>
+checks the result.</p>
+</section>
+<section id="primer">
+<h2>Reading Python diffs</h2>
+<p>A minus line was removed; a plus line was added. A leading space marks
+unchanged context. The <code>@@</code> header locates the old and new ranges.</p>
+<table><thead><tr><th>You see</th><th>It means here</th></tr></thead>
+<tbody><tr><td><code>items[-3:]</code></td><td>Take a slice starting three items from the end. A shorter list yields all its items.</td></tr></tbody></table>
+<p>The slice selects what the reader sees without removing older messages.</p>
+</section>
+<section id="pr1">
+<h2>PR 1: Keep recent messages</h2>
+<h3>What this PR does and why</h3>
+<p>The inbox shows a short preview instead of every old message. Start with
+the selection, then read the test that distinguishes the new behavior.</p>
+<h3>Files in this PR</h3>
+<table><thead><tr><th>File</th><th>What changes</th><th>Step</th></tr></thead><tbody>
+<tr><td>inbox.py</td><td><a href="#pr1-select">Limit the preview</a></td><td>1-3</td></tr>
+<tr><td>test_inbox.py</td><td><a href="#pr1-test">Check which three appear</a></td><td>3</td></tr>
+</tbody></table>
+<h3 id="pr1-select">Select the newest messages without reversing them</h3>
+<p><a href="#step1">1. Input</a> &middot; <a href="#step2">2. Selection</a>
+&middot; <a href="#step3">3. Result</a> &middot; <code>inbox.py</code> &middot; <code>display</code></p>
+<p>The inbox asks for the list it should show. With messages A through D,
+the old code showed all four; the new code returns B, C and D.</p>
+<p class="note"><strong>Python note:</strong> In <code>messages[-3:]</code>,
+the negative start counts from the end. The omitted stop means "through the last item."</p>
+<pre><code><span class="hunk">@@ -1,2 +1,2 @@</span>
+ def display(messages):
+<span class="del">-    return messages</span>
+<span class="add">+    return messages[-3:]</span></code></pre>
+<h3 id="pr1-test">Tests</h3>
+<table><thead><tr><th>Test</th><th>Behavior it checks</th></tr></thead>
+<tbody><tr><td>test_preview</td><td>The oldest of four messages is left out and the others keep their order.</td></tr></tbody></table>
+<pre><code>def test_preview():
+    messages = ["A", "B", "C", "D"]
+    assert display(messages) == ["B", "C", "D"]</code></pre>
+<p>The list supplies four distinguishable inputs. Calling <code>display</code>
+exercises the changed line. The equality assertion checks both membership and
+order; it would reject the old four-item result.</p>
+<h3>Things worth a close look</h3>
+<p><a href="#pr1-select">The slice relies on arrival order.</a> If another caller
+supplies newest-first input, the same line shows the oldest three instead.
+Check the ordering at that caller before reusing this function.</p>
+</section>
+</main>
+</body>
+</html>
