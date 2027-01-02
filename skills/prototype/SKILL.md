@@ -60,11 +60,13 @@ any new interface is drawn on it.
 
 ## 4. Iterate in rounds
 
-Each round settles one named decision. Say which decision you are taking and
-what you propose, change that and only what depends on it, then show the
-result with a short **changed / unchanged / open** list and one question whose
-answer opens the next round. Areas the user has already settled stay put until
-they reopen them.
+Keep the sketch a **cumulative** picture of the whole surface. Each round
+settles one named decision: say which decision you are taking and what you
+propose, rewrite the active section and only what depends on it, and carry
+forward every other settled screen, approved choice, and non-happy-path state
+(empty, loading, error, overflow, and fallback). Show the result with a short
+**changed / unchanged / open** list and one question whose answer opens the
+next round.
 
 When feedback spans navigation, layout, and content at once, offer those as
 separate rounds unless the user asks for a combined pass.
@@ -72,21 +74,40 @@ separate rounds unless the user asks for a combined pass.
 Show alternatives side by side when a choice is genuinely open — two variants
 in one file beats two rounds of guessing.
 
-Overwrite whole sections freely; this is a sketch, and the only thing it owes
-the future is the decision it settles.
+Keep a carry-forward `<!-- decisions -->` comment at the top of the file,
+seeded from the starting sketch on round 1 and copied forward from the prior
+round's comment on every later round:
 
-Keep a `<!-- decisions -->` comment at the top of the file listing the settled
-decisions, the open one, and the round number. That comment is what survives a
-compacted session; the conversation is not.
+- `round`: current round number;
+- `screens_and_states`: every screen and non-happy-path state carried forward
+  from prior rounds plus any added this round;
+- `settled`: choices explicitly approved by the user, plus single presented
+  choices from a prior round after the user moves past that round's question
+  without objecting (keeping deferred or unaddressed `open` items, unchosen
+  side-by-side variants, and wireframe placeholders out of `settled`);
+- `retired`: screens, variants, edge states, or settled choices moved out of
+  `screens_and_states`, `settled`, or `open` only after the user explicitly
+  rejects or replaces them (choosing one variant retires its alternatives),
+  with the round number and reason, carried forward as history; and
+- `open`: decisions and side-by-side alternatives still unsettled.
 
-Complete when the user explicitly approves the sketch as final. Appreciation is
-not approval: when the feedback is warm but settles nothing, ask whether to
-treat the sketch as final and hand it to development.
+That comment is what survives a compacted session; the conversation is not.
+Before showing any round, reconcile the new HTML and `<!-- decisions -->`
+comment against the prior round's `<!-- decisions -->`: every entry in the
+prior `screens_and_states` and `settled` lists must still render in the file
+unless it moved to `retired` with explicit user authorization, and every
+prior `retired` entry stays recorded.
+
+Complete when that reconciliation passes and the user explicitly approves the
+sketch as final. Appreciation is not approval: when the feedback is warm but
+settles nothing, ask whether to treat the sketch as final and hand it to
+development.
 
 ## 5. Hand it to the build
 
-Commit the file at a path that will still make sense in a year, named for the
-screen rather than the round.
+Run the step 4 `<!-- decisions -->` reconciliation one final time, then commit
+the file at a path that will still make sense in a year, named for the screen
+rather than the round.
 
 Hand off to `development-loop` with the sketch linked at the top of the
 durable record its lane produces — the design document for systemic or
@@ -97,13 +118,14 @@ Invoke `self-compact` before handing off. The committed file and its
 `<!-- decisions -->` comment carry everything the build needs; the rounds that
 produced them do not.
 
-Complete when the file is committed, the handoff names both its path and the
-record it was linked into, and the compact is submitted.
+Complete when the final reconciliation passes, the file is committed, the
+handoff names both its path and the record it was linked into, and the compact
+is submitted.
 
 ## Pitfalls
 
-- **Sketching the happy path only.** Empty, loading, error, and overflow states
-  are where a new screen is really decided, and they are the states an
-  implementation discovers too late.
+- **Sketching the happy path only.** Empty, loading, error, overflow, and
+  fallback states are where a new screen is really decided, and they are the
+  states an implementation discovers too late.
 - **Implementing instead of sketching.** Wiring real data or making it work is
   the build's job. The sketch only has to show.
