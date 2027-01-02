@@ -84,15 +84,15 @@ Keep the independently supported outcome and remove the unsupported mechanism.
 An exact value remains mandatory only when its authority requires that value,
 not because the accepted patch, grader, or current implementation used it.
 
-Use `dual-review`'s design branch after the challenge for a systemic, critical,
-or multi-boundary criteria packet. Give both reviewers the methodology,
+Use `multi-review`'s design branch after the challenge for a systemic, critical,
+or multi-boundary criteria packet. Give all active reviewers the methodology,
 criteria ledger, candidate capability boundary, accepted result, grader
 partition, and challenge decision. Review architecture and scope before grader
 code. A bounded case with no exact or post-environment criterion may use one
 direct criteria audit instead.
 
-Complete when the challenge is `CONTINUE` or `NARROW`, both required review
-families have no material criteria finding when dual review applies, and every
+Complete when the challenge is `CONTINUE` or `NARROW`, every active review
+family has no material criteria finding when multi-review applies, and every
 remaining mechanism is independently necessary.
 
 ## 4. Design semantic graders

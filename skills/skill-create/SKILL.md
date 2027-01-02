@@ -23,7 +23,7 @@ existing skill to their proper homes instead.
 
 ## Prerequisites
 
-- `writing-great-skills` and `dual-review` are available.
+- `writing-great-skills` and `multi-review` are available.
 - `prompt-engineering` is available for model-facing instruction design.
 - The target skill directory or repository is writable.
 - Python 3 is available for the bundled validator.
@@ -93,15 +93,15 @@ them during step 1.
    **Complete when:** every deterministic check exits successfully.
 
 5. **Run the independent review gate.**
-   Invoke `dual-review` with the full skill diff, objective, acceptance
+   Invoke `multi-review` with the full skill diff, objective, acceptance
    criteria, non-goals, target host conventions, and the
    `writing-great-skills` rubric. Apply verified `must-fix` findings and use the
-   bounded follow-up rounds from `dual-review`; optional findings do not block.
+   bounded follow-up rounds from `multi-review`; optional findings do not block.
 
-   A typo- or formatting-only edit falls under `dual-review`'s exclusion for
+   A typo- or formatting-only edit falls under `multi-review`'s exclusion for
    trivial changes and skips this step.
 
-   **Complete when:** both reviewer families complete and no verified,
+   **Complete when:** every active reviewer family completes and no verified,
    in-scope `must-fix` finding remains, or the edit is typo- or
    formatting-only.
 
@@ -133,7 +133,7 @@ The creation gate passes only when:
 1. routing, audience, invocation mode, and non-goals are explicit;
 2. the draft applies `writing-great-skills` before review;
 3. deterministic validation passes;
-4. `dual-review` has no remaining `must-fix` finding, or the edit is typo- or
+4. `multi-review` has no remaining `must-fix` finding, or the edit is typo- or
    formatting-only;
 5. all intended hosts discover the activated skill; and
 6. the persisted inventory is exactly the inventory that passed steps 4 and 5.

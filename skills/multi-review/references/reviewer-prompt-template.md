@@ -1,7 +1,7 @@
 # Reviewer prompt template
 
-Use this template for both independent reviewer slots. Fill the placeholders
-without adding correctness claims from the author.
+Use this template for every active independent reviewer slot. Fill the
+placeholders without adding correctness claims from the author.
 
 ## Placeholders
 

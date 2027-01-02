@@ -1,13 +1,14 @@
 ---
-name: dual-review
-description: Bound dual review by evidence, scope, material risk, and a fixed round budget. Runs latest Claude Opus and latest non-mini/non-codex GPT in parallel, with finding-level verification only for disputed blockers. Use when a non-trivial diff needs review before landing, or when a systemic or critical design and its guards need pre-implementation review.
+name: multi-review
+description: Bound multi-family review by evidence, scope, material risk, and a fixed round budget. Runs latest Claude Opus, latest non-mini/non-codex GPT (preferring Sol), and latest flagship Gemini (when available) in parallel, with finding-level verification only for disputed blockers. Use when a non-trivial diff needs review before landing, or when a systemic or critical design and its guards need pre-implementation review.
 ---
 
-# dual-review
+# multi-review
 
-Run two independent reviewers against the same change, then use evidence and
-risk to decide what actually blocks landing. The goal is **no verified,
-in-scope, material defects**, not zero comments and not perfect code.
+Run independent reviewers from distinct model families against the same change,
+then use evidence and risk to decide what actually blocks landing. The goal is
+**no verified, in-scope, material defects**, not zero comments and not perfect
+code.
 
 This protocol follows four review principles:
 
@@ -29,63 +30,85 @@ other trivial changes already covered by a deterministic check. Use a security
 specialist in addition to this skill when the user explicitly requests a
 security review.
 
-## Reviewer pair
+## Reviewer panel
 
-| Slot | Model family |
-|---|---|
-| A | latest Claude Opus |
-| B | latest full GPT, preferring **Terra** |
+| Slot | Model family | Availability |
+|---|---|---|
+| A | latest Claude Opus | required |
+| B | latest full GPT, preferring **Sol** | required |
+| C | latest flagship Gemini reasoning model | included when Gemini is available |
 
 Resolve the highest-numbered available model in each family at session start.
-Prefer Terra for routine cost and latency. Sol and Luna are valid fallbacks;
-exclude only mini and codex variants. The scope and execution budgets, not the
-GPT tier, bound the review.
+For Slot B, prefer Sol; Terra and Luna are valid fallbacks, and exclude mini
+and codex variants. For Slot C, select the latest flagship Gemini reasoning
+model (a Pro release or the host's flagship reasoning tier, such as `pro` or
+Neon on `agy`); exclude flash, flash-lite, fast-executor (e.g. Hydrogen), and
+Orchestrator variants from full-diff review. The scope and execution budgets,
+not the model tier, bound the review.
 
-Every dual review uses this pair, whether the user invokes it or another
-skill requires it. Choosing each slot's model is this skill's job, so pass each
-resolved model ID explicitly in its dispatch and start the review immediately.
-A dispatch that omits its model inherits the parent session's model, which
-collapses both slots into one family.
+Resolve the active panel before dispatch:
+
+- **Three families (A, B, C):** whenever the host exposes an eligible flagship
+  Gemini model or an authenticated `agy` / `gemini` CLI.
+- **Two families (A, B):** when Gemini is unavailable on the host. Record
+  `Slot C (Gemini): unavailable (<reason>)` once in the review report and run
+  the required Claude + GPT pair. Never duplicate Claude or GPT to fill Slot C.
+
+Every multi-review uses this resolved panel, whether the user invokes it or
+another skill requires it. Choosing each slot's model is this skill's job, so
+pass each resolved model ID explicitly in its dispatch and start the review
+immediately. A dispatch that omits its model inherits the parent session's
+model, which collapses slots into one family.
 
 An explicit user model choice or host policy takes precedence. If either blocks
-the pair, report the concrete restriction once and keep any completed eligible
-review.
+a slot, report the concrete restriction once and keep any completed eligible
+reviews.
 
-Launch both reviewers with medium reasoning effort and default context. They
-run in parallel and receive the same scope contract. Confirm each reviewer's
-family from host dispatch or execution metadata, not reviewer self-labels. If a
-slot ran on the wrong family, keep the eligible completed review and rerun only
-that slot with its resolved model.
+Launch all active reviewers with medium reasoning effort and default context.
+They run in parallel in separate fresh contexts and receive the same scope
+contract. Confirm each reviewer's family from host dispatch or execution
+metadata, not reviewer self-labels. If a slot ran on the wrong family, keep
+the eligible completed reviews and rerun only that slot with its resolved
+model.
 
-If one reviewer fails, retry it once. If the retry fails, stop and report the
-dual review as incomplete. Never call a single-family result a dual review.
+If any active reviewer fails, retry it once. If Slot A (Claude) or Slot B
+(GPT) fails after retry, stop and report the multi-review as incomplete. Never
+call a single-family result a multi-review. If Slot C (Gemini) fails after one
+retry (and one attempt on the next-highest eligible flagship Gemini model, when
+available), re-resolve the active panel to A + B, record
+`Slot C (Gemini): unavailable (<concrete failure>)` once in the review report,
+and evaluate the completion gate against the re-resolved Claude + GPT panel.
 
 ## Transport
 
-Both families are reachable from any of these hosts; only the dispatch differs,
-and the protocol is identical whichever runtime carries it. Resolve the host at
-session start and use its row.
+All three families are reachable from these hosts; only the dispatch differs,
+and the protocol is identical whichever runtime carries it. Resolve the host
+at session start and use its row.
 
-| Host | Slot A (Claude) | Slot B (GPT) |
-|---|---|---|
-| Copilot CLI | `code-review` agent, `model: <resolved Opus ID>`, `background` | `code-review` agent, `model: <resolved GPT ID>`, `background` |
-| Claude Code | `Agent` tool, model `opus`, background | `codex exec -m <model> --sandbox read-only`, or the `codex` plugin's `codex-companion.mjs task --model <model> --effort medium` |
-| Codex CLI | `claude -p --model <model>` | native subagent, `background` |
-| OpenCode | `claude -p --model <model>` | `codex exec -m <model> --sandbox read-only` |
-| Antigravity CLI (`agy`) | `claude -p --model <model>` (via async `run_command`) | `codex exec -m <model> --sandbox read-only` (via async `run_command`) |
+| Host | Slot A (Claude) | Slot B (GPT) | Slot C (Gemini, when available) |
+|---|---|---|---|
+| Copilot CLI | `code-review` agent, `model: <resolved Opus ID>`, `background` | `code-review` agent, `model: <resolved GPT ID>`, `background` | `code-review` agent, `model: <resolved Gemini ID>`, `background` |
+| Claude Code | `Agent` tool, model `opus`, background | `codex exec -m <model> --sandbox read-only`, or the `codex` plugin's `codex-companion.mjs task --model <model> --effort medium` | `agy --model <model> --effort medium --mode plan --sandbox -p "<prompt>"` or `gemini -m <model> --approval-mode plan -p "<prompt>"` |
+| Codex CLI | `claude -p --model <model>` | native subagent, `background` | `agy --model <model> --effort medium --mode plan --sandbox -p "<prompt>"` or `gemini -m <model> --approval-mode plan -p "<prompt>"` |
+| OpenCode | `claude -p --model <model>` | `codex exec -m <model> --sandbox read-only` | `agy --model <model> --effort medium --mode plan --sandbox -p "<prompt>"` or `gemini -m <model> --approval-mode plan -p "<prompt>"` |
+| Antigravity CLI (`agy`) | `claude -p --model <model>` (via async `run_command`) | `codex exec -m <model> --sandbox read-only` (via async `run_command`) | native read-only subagent (`invoke_subagent` `research`, `Model: "pro"`) |
 
-A host lacking a native agent type for the other family still satisfies the
+A host lacking a native agent type for another family still satisfies the
 protocol through that family's own CLI, so a missing agent type is a dispatch
-detail rather than grounds to report the review as single-family.
+detail rather than grounds to skip an available family.
 
-Run slot B read-only wherever the transport offers it. `--sandbox read-only`
-converts the static-review rule in the prompt contract from an instruction the
-reviewer can drift from into a mechanical guarantee.
+Run reviewers read-only wherever the transport offers it. `--sandbox read-only`
+and read-only subagents convert the static-review rule in the prompt contract
+from an instruction the reviewer can drift from into a mechanical guarantee.
+For external CLI transports without a read-only filesystem sandbox (such as
+`agy --mode plan --sandbox`, where `--sandbox` restricts terminal commands, or
+`gemini --approval-mode plan`), pair plan mode with working-tree verification
+if drift is suspected.
 
 Model identifiers move between generations, so discover them rather than
-trusting a written example: query the host's model list for the current
-`gpt-5.x-terra` and Opus releases at session start, and treat any identifier
-quoted here as illustrative.
+trusting a written example: query the host's model list at session start for
+the current Opus, full GPT (preferring Sol), and flagship Gemini releases, and
+treat any example identifier as illustrative.
 
 ## Review packet
 
@@ -117,7 +140,7 @@ behaviors, split it into reviewable slices before dispatch where practical.
 
 ### Design review branch
 
-When the subject is a design document or work order, load and give both
+When the subject is a design document or work order, load and give all active
 reviewers
 [`references/design-scope-lens.md`](./references/design-scope-lens.md).
 For a systemic or critical design, first ensure there is one current focused
@@ -125,7 +148,7 @@ independent review from
 [`constraint-challenge`](../constraint-challenge/SKILL.md). When no current
 record has a gate that permits this design review, stop and return to the
 governing `design-doc` process to invoke that skill. Include the current result
-in both reviewers' evidence packet.
+in every reviewer's evidence packet.
 
 Architecture and scope are reviewed before implementation detail. The lens is
 the single source of truth for supported-caller, inherited-constraint,
@@ -261,7 +284,7 @@ enough that losing it would be irresponsible.
 
 ## Structural merge
 
-Two findings collapse only when all are true:
+Findings from different reviewers collapse only when all are true:
 
 - same file;
 - overlapping ranges;
@@ -269,17 +292,18 @@ Two findings collapse only when all are true:
 - at least 12 shared verbatim source tokens within the overlap.
 
 Highest severity and likelihood win inside a collapsed bucket. Single-reviewer
-findings remain candidates, but unlike the old protocol they do not
-automatically become mandatory work; they pass through the disposition gate.
+findings remain candidates and pass through the same disposition gate rather
+than automatically becoming mandatory work.
 
-If the other reviewer explicitly ruled the same area acceptable, mark the
+If another active reviewer explicitly ruled the same area acceptable, mark the
 candidate disputed and use the selective verifier only if it could be
 `must-fix`.
 
 ## Selective finding verifier
 
-Do **not** add a third full-diff reviewer. That increases cost and creates
-another source of novel findings.
+Do **not** add an extra full-diff reviewer beyond the resolved panel. The
+selective verifier checks one disputed finding only and never searches for new
+issues.
 
 Use the prompt in
 [`references/finding-verifier-prompt.md`](./references/finding-verifier-prompt.md)
@@ -302,19 +326,19 @@ verbatim into the verifier prompt's `<DISPOSITION_GATE>` placeholder. That
 table is authoritative; the verifier may apply it but may not relax or replace
 it.
 
-Prefer a fast, cheaper model from a different family when available. Skip the
-verifier when tests, code tracing, or a minimal reproduction already settle the
-claim more cheaply.
+Prefer a fast, cheaper model from a different family than the raising reviewer
+when available. Skip the verifier when tests, code tracing, or a minimal
+reproduction already settle the claim more cheaply.
 
 ## Incomplete or runaway reviewers
 
 `review_complete: false` blocks the review gate. Split the diff or narrow the
 assigned slice, then rerun that reviewer once. If the narrowed retry remains
 incomplete, split once more or use the next-highest available model in the same
-family. Land only slices completed by both families. A complete safe slice may
-land independently while an unreviewable slice is deferred. Continue recovery
-under the autonomous completion budget below when the deferred slice is
-required for the acceptance criteria.
+family. Land only slices completed by every active family in the resolved
+panel. A complete safe slice may land independently while an unreviewable
+slice is deferred. Continue recovery under the autonomous completion budget
+below when the deferred slice is required for the acceptance criteria.
 
 Reviewers are static consumers of evidence, never validation workers. A queued
 compiler, unavailable runner, or missing dependency is therefore irrelevant to
@@ -336,9 +360,9 @@ then use one narrowed retry.
 
 The default ceilings assume a review slice of at most roughly 400 human-written
 lines. Keep the ceilings and split an incomplete slice rather than raising
-them. Use completed review telemetry to recalibrate downward when both families
-consistently finish below half a ceiling; do not claim the ceilings are hard
-enforcement unless runtime counters and cancellation prove it.
+them. Use completed review telemetry to recalibrate downward when all active
+families consistently finish below half a ceiling; do not claim the ceilings
+are hard enforcement unless runtime counters and cancellation prove it.
 
 ## Bounded iteration loop
 
@@ -383,7 +407,7 @@ For each remaining `must-fix` finding:
 1. Prove or disprove it with code tracing, a targeted test, or a minimal
    reproduction. Drop disproved findings.
 2. Apply the smallest fix that preserves the objective and non-goals.
-3. Run affected validation, then ask both reviewer families for a
+3. Run affected validation, then ask every active reviewer family for a
    finding-scoped closure check over that fix only. The check may report only
    the unresolved prior finding or a material regression introduced by the fix
    delta; it cannot restart unrelated discovery.
@@ -434,7 +458,9 @@ Otherwise label it `follow-up` and continue.
 
 After each round, report:
 
-- reviewer completion status and elapsed time;
+- resolved panel (2 or 3 families, including `Slot C (Gemini): unavailable (<reason>)`
+  whenever Slot C was unavailable or re-resolved after failure), reviewer
+  completion status, and elapsed time;
 - counts by `must-fix`, `verify`, `follow-up`, and `drop`;
 - prior finding resolution;
 - whether another round is actually required.
@@ -445,18 +471,20 @@ follow-ups`.
 
 ## Verification
 
-The normal dual-review protocol is complete when:
+The normal multi-review protocol is complete when:
 
-1. both model families completed the required round;
+1. every active model family in the resolved panel completed the required round
+   (Claude + GPT required; Gemini included whenever available, or explicitly
+   re-resolved to A + B with its failure recorded after retry);
 2. every kept finding has verified evidence and diff causality;
 3. no `must-fix` finding remains;
 4. any verifier was finding-scoped and introduced no new issue;
-5. the review and autonomous closure budgets were respected.
-6. for a design review, both reviewers applied the architecture and scope lens
-   and their output records `design_scope_lens.applied: true`; and
+5. the review and autonomous closure budgets were respected;
+6. for a design review, every active reviewer applied the architecture and
+   scope lens and recorded `design_scope_lens.applied: true`; and
 7. for a systemic or critical design, a fresh-context constraint challenge
    produced a current record whose gate permits this review, and that record is
    included in the review packet.
 
-`constraint-challenge` completes independently; it does not require either
-normal reviewer family or a dual-review finding round.
+`constraint-challenge` completes independently; it does not require any
+multi-review panel family or finding round.

@@ -57,17 +57,17 @@ a reviewer or the user approves it.
 The agent proposing the change is the agent under pressure to make the build
 green, so the case gets an outside read before anything moves.
 
-`dual-review` is the default. `rubber-duck` is available only for an invariant
+`multi-review` is the default. `rubber-duck` is available only for an invariant
 whose boundary lives in a single module, and taking it means citing that scope
 in the request. An invariant that is cross-cutting, guards a security or data
-contract, or is the reason another guard exists takes `dual-review`.
+contract, or is the reason another guard exists takes `multi-review`.
 
 Give the reviewer the four artifacts from step 1, the proposed change, and the
 argument that intent moved or the boundary was drawn wrong. Ask directly
 whether this is a genuine change or a violation being rationalized.
 
 Complete when the reviewer has answered that question. A reviewer who finds the
-case is a violation being rationalized stops the move, as do two reviewers who
+case is a violation being rationalized stops the move, as do reviewers who
 split; either way the user rules on it, and surfacing the disagreement is not a
 resolution.
 

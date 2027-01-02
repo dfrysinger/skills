@@ -269,13 +269,13 @@ the new exact revision until the current gate permits design review. An
 decision, creates a new evidence-packet revision, and reruns both passes before
 normal design review.
 
-Run `dual-review`'s normal bounded loop over the complete design document and
-its check contract. Tell both reviewers this is a design review so
-`dual-review` applies its disclosed architecture and scope lens before
+Run `multi-review`'s normal bounded loop over the complete design document and
+its check contract. Tell every active reviewer this is a design review so
+`multi-review` applies its disclosed architecture and scope lens before
 implementation detail.
 
-Start with `dual-review`'s standard packet. For this review, both reviewers also
-receive:
+Start with `multi-review`'s standard packet. For this review, all active
+reviewers also receive:
 
 - this `design-doc` skill as the authoring and completion rubric;
 - the `scout` report, when one informed the chosen direction;
@@ -295,7 +295,7 @@ evidence and rubric. Keep unrelated discovery, rejected alternatives, and
 historical discussion out of the packet.
 
 **Complete when** the independent challenge is current, its gate permits this
-design review, and `dual-review`'s verification criteria are met.
+design review, and `multi-review`'s verification criteria are met.
 
 ## 7. Stop
 
@@ -365,7 +365,7 @@ The document is done when:
 7. acceptance criteria are observable;
 8. every acceptance criterion has a check that would fail if violated;
 9. it carries a Definition of Done under a unique heading;
-10. the bounded `dual-review` process met its verification criteria;
+10. the bounded `multi-review` process met its verification criteria;
 11. a fresh-context constraint challenger derived its minimum before seeing
     the proposal, then independently verified the completed work order's product
     and security premises, reverse-traced the actual machinery, and produced a

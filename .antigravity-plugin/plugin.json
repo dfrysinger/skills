@@ -1,7 +1,7 @@
 {
   "name": "dfrysinger-skills",
   "displayName": "dfrysinger skills",
-  "version": "0.108.77",
+  "version": "0.108.78",
   "description": "Agent skills I use day-to-day with GitHub Copilot CLI and other coding agents.",
   "author": {
     "name": "Daniel Frysinger",

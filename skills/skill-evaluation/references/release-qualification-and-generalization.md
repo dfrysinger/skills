@@ -128,8 +128,8 @@ and no failed or inconvenient outcome has been replaced or discarded.
 
 ## 5. Run the overfitting review
 
-After product evidence exists and before promotion, run `dual-review` against
-the complete distributable artifact. Give both reviewer families the same
+After product evidence exists and before promotion, run `multi-review` against
+the complete distributable artifact. Give all active reviewer families the same
 packet:
 
 - source task and accepted-outcome authority;
@@ -157,10 +157,10 @@ The reviewers inspect for material task leakage:
 Resemblance alone is not a finding. Require a concrete supported task that
 reaches the leaked assumption and a material consequence. Fix verified
 must-fix findings, rerun affected deterministic and behavioral cases, then use
-the bounded dual-review closure round.
+the bounded multi-review closure round.
 
-Complete when both families finish, every material finding has evidence and
-causality, and no `must-fix` overfitting finding remains.
+Complete when every active family finishes, every material finding has evidence
+and causality, and no `must-fix` overfitting finding remains.
 
 ## 6. Interpret and publish
 

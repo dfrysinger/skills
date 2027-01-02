@@ -96,7 +96,7 @@ Round 1 inspects the whole work order through this lens. Round 2 verifies the
 prior architecture and scope fixes, then reads only their delta and directly
 affected contracts. Round 3 resolves remaining material findings only.
 
-The review passes under `dual-review`'s existing disposition gate when both
-families complete, both record that this lens was applied, every kept finding
-has evidence and a supported trigger, and no `must-fix` architecture or scope
-finding remains.
+The review passes under `multi-review`'s existing disposition gate when every
+active family completes, each records that this lens was applied, every kept
+finding has evidence and a supported trigger, and no `must-fix` architecture or
+scope finding remains.

@@ -258,8 +258,8 @@ completed handoffs are consumed, and serial work names its actual gate.
 Add the smallest functional test for the diagnosed failure or required behavior,
 preferably red before the fix. Use existing test/type/build infrastructure.
 If a reviewed design requires an invariant guard first, prove it red on a
-deliberate violation and green after restoration, then run one paired
-`dual-review` of that guard/check contract before implementation. This is the
+deliberate violation and green after restoration, then run one
+`multi-review` of that guard/check contract before implementation. This is the
 pre-proof review exception; other tests are reviewed with working implementation.
 
 Read the nearest current sibling before adding a handler, model, test or
@@ -380,7 +380,7 @@ current-stage criterion. Later-stage acceptance stays pending, not waived.
 ## 6. Review and stage acceptance
 
 Revalidate affected claim receipts before review. Once they pass, run remaining
-deterministic checks proportionate to the lane and invoke `dual-review` with
+deterministic checks proportionate to the lane and invoke `multi-review` with
 objective, acceptance, non-goals, lane, coherent diff, tests/guards, relevant
 design and actual proof results. Check local idiom and that guards fail for
 the intended reason without vacuity or rejecting authorized behavior.
@@ -388,14 +388,14 @@ the intended reason without vacuity or rejecting authorized behavior.
 Use its bounded loop: discovery, fix/delta verification, then unresolved
 material findings only. Classify must-fix, verification-needed, follow-up and
 dropped findings; permit an honest zero-findings result. Disputed material
-blockers may use its selective verifier, not another full-diff reviewer.
+blockers may use its selective verifier, not an extra full-diff reviewer.
 Critical security/authorization/data-integrity risks remain must-fix even
 when reproduction is difficult.
 
 Escalate to the `deep` code-review ensemble only for systemic/critical work
 with a concrete need: inseparable large reasoning scope, coupled independent
 owners/flows, unrecoverable boundary risk, or an unresolved material round-two
-blocker. Preserve runtime proof and default dual review; ensemble findings
+blocker. Preserve runtime proof and default multi-review; ensemble findings
 still enter the ordinary scope/risk gate. Use the real convention file and
 exact worktree/base/head; store its run under project/session, not `/tmp`.
 

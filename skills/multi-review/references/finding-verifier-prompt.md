@@ -1,7 +1,7 @@
 # Selective finding verifier prompt
 
-This is a finding-level confidence filter, not a third reviewer. Invoke it only
-for a disputed candidate that could block landing.
+This is a finding-level confidence filter, not an extra full-diff reviewer.
+Invoke it only for a disputed candidate that could block landing.
 
 ```text
 You are verifying one code-review finding. You are NOT reviewing the full diff

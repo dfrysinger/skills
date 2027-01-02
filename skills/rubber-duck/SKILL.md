@@ -29,7 +29,7 @@ library call for a rubber-duck pass regardless of where they run.
 
 Model identifiers move between generations. Resolve the current full,
 non-mini, non-codex model at session start rather than trusting an example.
-`dual-review` carries the same transport table; when both run in one session,
+`multi-review` carries the same transport table; when both run in one session,
 resolve the models once.
 
 Read-only is not a formality here. The duck's value is an outside view of work
@@ -63,15 +63,16 @@ One pass is the norm. Reaching for a second round on the same question usually
 means the packet was unclear rather than the answer, so sharpen the question
 before spending another pass.
 
-## Boundary with dual-review
+## Boundary with multi-review
 
-Reach for the duck to **make a decision**; reach for `dual-review` to **land a
+Reach for the duck to **make a decision**; reach for `multi-review` to **land a
 change**.
 
-The duck is one advisory pass on a question still open. `dual-review` is two
-reviewers, adjudication, and a bounded round budget over a change that already
-works, and it owns the landing gate. A duck pass never satisfies that gate, and
-a change that only needs a second opinion never needs the full protocol.
+The duck is one advisory pass on a question still open. `multi-review` is
+multiple independent reviewers, adjudication, and a bounded round budget over a
+change that already works, and it owns the landing gate. A duck pass never
+satisfies that gate, and a change that only needs a second opinion never needs
+the full protocol.
 
 Skills that offer both name their own threshold — `guardrails` sets one for
 amending an invariant. Follow the calling skill's rule rather than a copy of it

@@ -102,7 +102,7 @@ For cross-computer messaging setup, see the
 | Design a systemic or high-risk change | [`design-doc`](./skills/design-doc/SKILL.md) |
 | Challenge whether a design's premises still justify its scope | [`constraint-challenge`](./skills/constraint-challenge/SKILL.md) |
 | Build, fix, and ship a change | [`development-loop`](./skills/development-loop/SKILL.md) |
-| Review a change with two independent model families | [`dual-review`](./skills/dual-review/SKILL.md) |
+| Review a change with independent model families | [`multi-review`](./skills/multi-review/SKILL.md) |
 | Prove a user-visible change works in the real product | [`visual-proof`](./skills/visual-proof/SKILL.md) |
 | Add a video walkthrough of new UX to a pull request | [`walkthrough-video`](./skills/walkthrough-video/SKILL.md) |
 | Run a long task without losing the plan | [`unattended-run`](./skills/unattended-run/SKILL.md) |
@@ -124,7 +124,7 @@ The default path is:
 6. [`guardrails`](./skills/guardrails/SKILL.md) turns important architecture rules into deterministic checks.
 7. [`visual-proof`](./skills/visual-proof/SKILL.md) captures precise still-image evidence for behavior that must be seen.
 8. [`walkthrough-video`](./skills/walkthrough-video/SKILL.md) records and attaches the real journey for pull requests that add new UX.
-9. [`dual-review`](./skills/dual-review/SKILL.md) uses independent model families to find and verify material defects.
+9. [`multi-review`](./skills/multi-review/SKILL.md) uses independent model families to find and verify material defects.
 
 The process scales with risk. A bounded fix should stay bounded. A systemic change earns a design, deterministic architecture checks, and stronger live proof.
 
@@ -280,7 +280,7 @@ ownership, progress reminders, and a verifiable stopping condition.
 ### Review and independent judgment
 
 - **[`constraint-challenge`](./skills/constraint-challenge/SKILL.md):** Independently challenge the load-bearing product, architecture, and security premises of systemic or critical work before design review and as implementation evolves.
-- **[`dual-review`](./skills/dual-review/SKILL.md):** Run independent reviews with current Claude and GPT model families, verify disputed findings, and block only on material defects introduced by the change.
+- **[`multi-review`](./skills/multi-review/SKILL.md):** Run independent reviews with current Claude, GPT, and Gemini (when available) model families, verify disputed findings, and block only on material defects introduced by the change.
 - **[`rubber-duck`](./skills/rubber-duck/SKILL.md):** Ask a different model family for one bounded, read-only second opinion. Copilot CLI uses its built-in rubber-duck agent, so this plugin copy is exposed only on hosts that need it.
 
 <img width="700" alt="Independent review and finding verification flow" src="https://github.com/user-attachments/assets/cc58660a-3f0f-472a-9f8b-bb0abd878da6" />

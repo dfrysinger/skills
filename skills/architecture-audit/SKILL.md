@@ -15,7 +15,7 @@ Audit a codebase **read-only** to expose structural defects, split sources of tr
 - **Test the tests first.** A green test suite proves nothing until deliberate **mutations** of real invariants turn a passing baseline **red** for the expected reason. Mock theater and skipped test suites are structural findings on par with production bugs.
 - **Simplicity over abstraction.** Propose the smallest change that restores a **single source of truth (SSOT)** and clear ownership. Prefer deleting duplicate tables, extracting cohesive leaf modules, and narrowing lock scope over adding frameworks, build chains, or speculative factories.
 - **Compile lessons into fitness guards.** Pair every systemic bug class with a deterministic CI **fitness guard** proposal for `guardrails` so future sessions cannot silently regress it.
-- **Respect sibling boundaries.** Route durable verified call-flow diagrams to `arch-map`, CI guard implementation to `guardrails`, scope challenges to `constraint-challenge`, systemic or critical slice designs to `design-doc`, bounded slice execution to `development-loop`, and pre-land diff review to `dual-review`.
+- **Respect sibling boundaries.** Route durable verified call-flow diagrams to `arch-map`, CI guard implementation to `guardrails`, scope challenges to `constraint-challenge`, systemic or critical slice designs to `design-doc`, bounded slice execution to `development-loop`, and pre-land diff review to `multi-review`.
 
 ## 1. Bound scope, snapshot state, and map topology (read-only)
 
@@ -70,6 +70,6 @@ Assemble the audit report following [`references/REPORT-TEMPLATE.md`](references
 
 Compare the target repository against the Step 1 external baseline manifest to confirm zero file edits, zero new untracked/ignored artifacts, and zero leftover scratch copies, then delete the temporary manifest. Present the report with the top `P0` risks and open decisions, and end the audit.
 
-Approved follow-on work leaves this skill and routes by scope: bounded slices go to `development-loop` in fresh contexts, systemic or critical slices go to `design-doc` first, proposed CI guards go to `guardrails`, and non-trivial diffs go through `dual-review`.
+Approved follow-on work leaves this skill and routes by scope: bounded slices go to `development-loop` in fresh contexts, systemic or critical slices go to `design-doc` first, proposed CI guards go to `guardrails`, and non-trivial diffs go through `multi-review`.
 
 **Complete when:** the target repository matches its Step 1 baseline manifest, temporary audit artifacts are cleaned up, and the report is delivered with zero target edits.

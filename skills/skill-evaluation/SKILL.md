@@ -120,7 +120,7 @@ against the [actual environment](references/judgment-environment-fit.md).
 
 Before any behavioral run, including the baseline, apply the
 [experimental-method rules, rubric and reviewer addendum](references/experimental-method-review.md).
-Have independent Claude and GPT reviewers grade the same frozen method and
+Have every active `multi-review` family grade the same frozen method and
 evidence. Review completion is not execution readiness: unresolved prerequisites
 block the affected phase. Reuse an unchanged review; re-review material changes
 to the trigger, control, intervention, runtime, criteria or stopping rule.
