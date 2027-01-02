@@ -1,6 +1,6 @@
 # Empirical Failure-Class Field Guide
 
-Twelve recurring structural defect classes observed across real fast-moving and agent-written codebases. Use this reference during Step 2 of `architecture-audit` to systematically inspect code rather than relying on ad-hoc impressions.
+Thirteen recurring structural defect classes observed across real fast-moving and agent-written codebases. Use this reference during Step 2 of `architecture-audit` to systematically inspect code rather than relying on ad-hoc impressions.
 
 ---
 
@@ -98,19 +98,32 @@ Twelve recurring structural defect classes observed across real fast-moving and 
 - **How it fails:** Every small change requires editing 5–7 files, breaks unrelated callers, causes circular import hacks (`sys.path.insert`, inline deferred imports), and slows down both humans and agents.
 - **Target fix:** Extract pure leaf specs/math into an acyclic core package, split god files along existing cohesive seams (never into speculative abstract hierarchies), replace `_private` reaches with small public methods, and collapse redundant transport layers.
 
-## 11. Mock Theater, Stale Test Runners & Verification Blind Spots
+## 11. Mock Theater, Boundary Blind Spots & Missing External Harnesses
 
 - **What to look for:**
   - Mocks targeting implementation internals (`subprocess.run`) after production code moved to another API (`Popen`), or mock HTTP handlers/stub CLIs that return `200 OK` for any route/flag.
   - Assertions checking only container shape (`len(out) == 4`, `res is not None`) instead of real invariants.
+  - **Unit-green / production-broken boundary drift:** unit tests passing against hand-crafted in-process fakes while real integration boundaries (wire protocols, cloud/remote APIs, rendered UI/browser layouts, IPC/external-app automation, multi-entity switching) are never exercised end-to-end.
+  - **Missing external fidelity harnesses:** when local development lacks the full user environment matrix (unowned target variants, remote services, multi-entity fleets, locale/OS/layout combinations, or network/disconnect faults), testing relies on patching mocks inside the code under test instead of running **unmodified production code** against an external black-box harness (stub protocol server, synthetic target farm, isolated real-client sandbox, or fault injector).
+  - **Stale live runtimes:** running background daemons, sidecar services, or installed wrappers executing an older revision than the audited snapshot so verified fixes fail in live use.
   - Default CI or self-test scripts that hardcode a stale interpreter path or omit newer test files.
   - Zero unit tests on large frontend/UI/geometry modules because pure math was left tangled inside DOM/rendering classes.
-  - Verification run solely on one runtime (for example desktop Chromium) when real users hit stricter environments (iOS Safari Range/media/viewport rules, real hardware drivers).
-- **How it fails:** Regressions ship green, refactors break silently, and "verified" fixes fail immediately on real user devices.
-- **Target fix:** Run targeted mutation checks to identify surviving mutations, unify all suites behind one repo test command, extract pure logic out of UI wrappers for fast unit tests, and add contract tests covering real target runtimes.
+  - Verification run solely on one runtime (for example desktop Chromium) when real users hit stricter environments (mobile Safari Range/media/viewport rules, real platform drivers).
+- **How it fails:** Regressions ship green, real protocols or external clients diverge silently from mock assumptions, multi-target or unowned configurations fail immediately for real users, and live daemons run stale code after commits.
+- **Target fix:** Prefer real-world end-to-end tests over in-process mocks at every external boundary; build reusable external black-box harnesses outside the code under test to flex unmodified production code across missing user environments and fault modes; run targeted mutation checks; unify all suites behind one repo test command; extract pure logic out of UI wrappers; and verify live service freshness after deploys/restarts.
 
 ## 12. Repeat-Bug Transcript & Git Loops (Meta-Signal)
 
 - **What to look for:** Three or more commits or user turns patching the same symptom from slightly different angles, or "fix A broke B, revert A, band-aid B" sequences.
 - **How it fails:** Point patches accumulate special cases, duplicate tables, and guard regressions faster than they close bugs.
-- **Target fix:** Stop point-patching. Trace the loop back to the missing SSOT, state machine, or boundary contract from Classes 1–11, fix it structurally in one reversible slice, and add a CI fitness guard.
+- **Target fix:** Stop point-patching. Trace the loop back to the missing SSOT, state machine, entity scope, or boundary contract from Classes 1–11 and 13, fix it structurally in one reversible slice, and add a CI fitness guard.
+
+## 13. Entity-Scoping Bleed & Capability-Conditioned Clobbering
+
+- **What to look for:**
+  - Settings, preferences, sidecar files, caches, temp paths, log files, locks, `localStorage` keys, or singleton UI/module state objects stored globally when they logically belong **per entity** (per target, device, account, tenant, or workspace) or **per document/project**.
+  - Legacy single-entity top-level fields kept alongside a newer multi-entity map (e.g., top-level `active_state` coexisting with `entities[id]`) where some readers/writers still consult the global singleton.
+  - **Capability-conditioned destructive clamping:** switching from a richer entity A to a simpler entity B writes B's clamped/disabled values back into shared state, silently erasing A's configuration when the user switches back.
+  - Endpoints, CLI commands, or background workers that silently fall back to a "default" or "first" entity when an explicit entity ID is missing, ambiguous, or disconnected.
+- **How it fails:** Changing a setting on one entity mutates all entities; switching between heterogeneous entities corrupts preferences or routes commands to the wrong target; shared sidecars overwrite each other during concurrent multi-entity activity.
+- **Target fix:** Partition every persisted and in-memory state bucket explicitly into `global`, `document/project`, or `per-entity` (keyed by stable entity ID); delete legacy singleton shadows; isolate per-entity state in memory and on disk; clamp or filter strictly at read/render/dispatch boundaries without mutating stored state; and fail closed when an entity target is ambiguous.

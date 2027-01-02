@@ -23,20 +23,26 @@ Use this structure in Step 4 of `architecture-audit` so every audit report is co
 
 - Compact Mermaid diagram (if helpful; note if renderability was not verified locally).
 - Table of entry points: `Entry Point | Transport/Runtime | Owns | Key Boundary Risk`.
-- Persistent storage roots & cross-package dependency cycles (exact import hops).
-- One concrete end-to-end user/data flow traced across all layers (including failure/shutdown path).
+- Persistent storage roots, **state-scoping matrix** (`Store / Sidecar / Setting | Current Scope | Intended Scope | Bleed / Clobber Risk`), and cross-package dependency cycles (exact import hops).
+- Live service/daemon freshness table (when auditing an actively running local system: `Service | Process / Build Evidence | Verdict (matches snapshot / stale / unverifiable)`).
+- Concrete end-to-end user/data flow AND (when multi-entity) cross-entity switch flow traced across all layers (including failure/shutdown path).
 - Repeat-bug loop synthesis (if git/transcript history was audited).
 
 ---
 
-## 2. Test the Tests: Baseline & Mutation Checks
+## 2. Test the Tests: Baseline, Boundary Fidelity & Mutation Checks
 
 ### A. Baseline Test Suite Status
 
 | Suite / File | Runner | Baseline | Finding (failures, runner drift, skipped in CI) |
 |---|---|---|---|
 
-### B. Mutation Check Results (X Killed, Y Survived, Z Unexecuted)
+### B. Boundary & External-Harness Coverage
+
+| Boundary / Environment Matrix | Unmodified Prod Code Exercised E2E? | Covered Variants & Failure Modes | Uncovered Gaps & Recommended External Harness |
+|---|---|---|---|
+
+### C. Mutation Check Results (X Killed, Y Survived, Z Unexecuted)
 
 State why each invariant was selected and confirm scratch-copy isolation + green baseline for executed rows.
 
@@ -79,7 +85,7 @@ List 3–8 concrete guards (AST/import-cycle/SSOT/contract/security/budget) to c
 - Execute one slice per fresh subagent in order; every slice passes tests + kills its target mutations before merging.
 
 ### Phase 0 (Gate): Repair & Harden the Test Harness
-- Fix pre-existing broken suites, unify the repo test command, close `UNEXECUTED` test-isolation/dependency prerequisites, and add regression tests killing all `SURVIVED` mutations.
+- Fix pre-existing broken suites, unify the repo test command, close `UNEXECUTED` test-isolation/dependency prerequisites, close unexercised critical boundaries (variants and failure modes) via the external black-box harnesses recommended in Section 2.B, and add regression tests killing all `SURVIVED` mutations.
 
 ### Slice 1 — <Highest-ROI Safety, Persistence, Concurrency & Security Hotfixes>
 - **Objective & Non-goals:**
